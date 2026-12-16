@@ -1,0 +1,301 @@
+import { useMemo, useState, useRef, useEffect } from 'react'
+import {
+  Check, RotateCcw, Trash2, Search, Plus, ShieldCheck, ShieldAlert, AlertTriangle, Users, Bell,
+  Pill, PackageOpen, Flame, Clock, X, Stethoscope, Info,
+} from 'lucide-react'
+import { CATALOG, ALLERGY_OPTIONS, INITIAL_SCHEDULE, getMed, runChecks } from '../data/catalog.js'
+import { Capsule, Tablet } from './Illustrations.jsx'
+
+const fmt = (t) => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
+const SEV = {
+  critical: { label: 'Critical', cls: 'crit' }, major: { label: 'Major', cls: 'major' },
+  moderate: { label: 'Moderate', cls: 'mod' }, minor: { label: 'Minor', cls: 'minor' },
+}
+const BASE_DAYS = [100, 75, 100, 100, 100, 100]
+const DEFAULT_STOCK = { metformin: 18, amlodipine: 5, dolo: 22, atorvastatin: 11 }
+
+function PillIcon({ id, size = 34 }) {
+  const i = CATALOG.findIndex((m) => m.id === id)
+  return i % 3 === 0 ? <Capsule size={size} /> : i % 3 === 1 ? <Tablet size={size} fill="#99F6E4" stroke="#0F766E" /> : <Tablet size={size} />
+}
+
+function Card({ className = '', title, icon: Icon, right, children, id }) {
+  return (
+    <section className={`dcard ${className}`} id={id}>
+      <header className="dcard-h"><h3>{Icon && <Icon size={17} />} {title}</h3>{right}</header>
+      {children}
+    </section>
+  )
+}
+
+export default function Dashboard() {
+  const [schedule, setSchedule] = useState(INITIAL_SCHEDULE)
+  const [allergies, setAllergies] = useState(['penicillin'])
+  const [query, setQuery] = useState('')
+  const [candidate, setCandidate] = useState(null)
+  const [feed, setFeed] = useState([
+    { id: 1, tone: 'green', t: '8:02 AM', msg: 'Metformin confirmed. Aarav saw the update.' },
+    { id: 2, tone: 'sky', t: 'Yesterday', msg: 'Weekly report shared with Dr. Iyer.' },
+  ])
+  const [grace, setGrace] = useState(30)
+  const [stock, setStock] = useState(DEFAULT_STOCK)
+  const [reminded, setReminded] = useState({})
+  const [toasts, setToasts] = useState([])
+  const [hover, setHover] = useState(null)
+  const tid = useRef(0)
+
+  const notify = (msg, tone = 'green') => {
+    const id = ++tid.current
+    setToasts((t) => [...t.slice(-2), { id, msg, tone }])
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200)
+  }
+
+  const medIds = schedule.map((s) => s.medId)
+  const alerts = useMemo(() => runChecks(medIds, allergies), [schedule, allergies]) // eslint-disable-line
+  const taken = schedule.filter((s) => s.taken).length
+  const pct = schedule.length ? Math.round((taken / schedule.length) * 100) : 0
+  const week = [...BASE_DAYS, pct]
+  const avg = Math.round(week.reduce((a, b) => a + b, 0) / week.length)
+  const today = new Date()
+  const labels = week.map((_, i) => { const d = new Date(today); d.setDate(d.getDate() - (6 - i)); return d.toLocaleDateString('en', { weekday: 'short' }) })
+  const nextDose = schedule.filter((s) => !s.taken).sort((a, b) => a.time.localeCompare(b.time))[0]
+
+  const toggle = (id) => {
+    setSchedule((s) => s.map((x) => (x.id === id ? { ...x, taken: !x.taken } : x)))
+    const it = schedule.find((x) => x.id === id)
+    if (!it.taken) {
+      notify(`${getMed(it.medId).name} marked as taken`)
+      setFeed((f) => [{ id: Date.now(), tone: 'green', t: 'Just now', msg: `${getMed(it.medId).name} confirmed. Care Circle updated.` }, ...f].slice(0, 5))
+    }
+  }
+  const remove = (id) => {
+    const it = schedule.find((x) => x.id === id)
+    setSchedule((s) => s.filter((x) => x.id !== id))
+    notify(`${getMed(it.medId).name} removed from your list`, 'sky')
+  }
+  const reset = () => { setSchedule(INITIAL_SCHEDULE); setAllergies(['penicillin']); setCandidate(null); setQuery(''); setStock(DEFAULT_STOCK); setReminded({}); notify('Demo reset', 'sky') }
+
+  // Safety checker
+  const matches = CATALOG.filter((m) => !query || (m.name + m.brand + m.ingredient).toLowerCase().includes(query.toLowerCase()))
+  const quick = ['ibuprofen', 'crocin', 'warfarin', 'amoxicillin', 'omeprazole', 'spironolactone']
+  const quickList = query ? matches.slice(0, 6) : quick.map(getMed)
+  const result = useMemo(() => {
+    if (!candidate) return null
+    const before = new Set(runChecks(medIds, allergies).map((a) => a.key))
+    const after = runChecks([...medIds, candidate], allergies)
+    return after.filter((a) => !before.has(a.key))
+  }, [candidate, schedule, allergies]) // eslint-disable-line
+  const alreadyOn = candidate && medIds.includes(candidate)
+
+  const addCandidate = () => {
+    const m = getMed(candidate)
+    setSchedule((s) => [...s, { id: 's' + Date.now(), medId: m.id, dose: m.strengths[0], time: '20:00', note: 'Added from safety check', taken: false }])
+    setStock((s) => ({ ...s, [m.id]: 30 }))
+    notify(`${m.name} added to your schedule`)
+    setCandidate(null); setQuery('')
+  }
+  const missed = () => {
+    if (!nextDose) { notify('No pending doses to simulate', 'sky'); return }
+    const m = getMed(nextDose.medId)
+    setFeed((f) => [{ id: Date.now(), tone: 'amber', t: 'Just now', msg: `${m.name} not confirmed after ${grace} min. Aarav got a calm check-in.` }, ...f].slice(0, 5))
+    notify('Check-in sent to Aarav (amber, not alarm red)', 'amber')
+  }
+  const tl = (ts) => ts.tone
+  useEffect(() => { if (candidate && !CATALOG.find((m) => m.id === candidate)) setCandidate(null) }, [candidate])
+
+  const lowest = schedule.map((s) => ({ medId: s.medId, left: stock[s.medId] ?? 30 })).sort((a, b) => a.left - b.left)[0]
+  const critCount = alerts.filter((a) => a.severity === 'critical' || a.severity === 'major').length
+
+  return (
+    <section className="dash-sec" id="dashboard">
+      <div className="wrap">
+        <div className="dash-head">
+          <div>
+            <span className="eyebrow">Live dashboard</span>
+            <h2>Your medication day, <em>under control</em></h2>
+          </div>
+          <div className="dash-meta">
+            <span className="date-chip"><Clock size={14} /> {today.toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+            <span className="demo-chip">Demo data</span>
+            <button className="btn ghost sm" onClick={reset}><RotateCcw size={14} /> Reset</button>
+          </div>
+        </div>
+
+        <div className="dgrid">
+          {/* Schedule */}
+          <Card className="c-sched" title="Today's schedule" icon={Pill} right={<span className="count">{taken}/{schedule.length} taken</span>}>
+            <div className="pbar" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100"><i style={{ width: pct + '%' }} /></div>
+            <ul className="doses">
+              {[...schedule].sort((a, b) => a.time.localeCompare(b.time)).map((s) => {
+                const m = getMed(s.medId)
+                const isNext = nextDose && nextDose.id === s.id
+                return (
+                  <li key={s.id} className={`dose ${s.taken ? 'taken' : ''} ${isNext ? 'next' : ''}`}>
+                    <span className="pillbox"><PillIcon id={s.medId} /></span>
+                    <span className="dose-t"><b>{m.name} <em>{s.dose}</em></b><small>{fmt(s.time)} · {s.note}</small></span>
+                    {isNext && <span className="tag-next">Next</span>}
+                    <button className={`take ${s.taken ? 'on' : ''}`} onClick={() => toggle(s.id)} aria-pressed={s.taken} aria-label={`${s.taken ? 'Undo' : 'Mark'} ${m.name} as taken`}>
+                      <Check size={15} /> {s.taken ? 'Taken' : 'Mark taken'}
+                    </button>
+                    <button className="x-btn" onClick={() => remove(s.id)} aria-label={`Remove ${m.name}`}><Trash2 size={14} /></button>
+                  </li>
+                )
+              })}
+              {!schedule.length && <li className="empty">No medicines yet. Use the safety check to add one.</li>}
+            </ul>
+          </Card>
+
+          {/* Adherence */}
+          <Card className="c-adh" title="Adherence" icon={Flame} right={<span className="count">7-day avg {avg}%</span>}>
+            <div className="adh-top">
+              <div className="bigring" style={{ '--p': pct }}><span><b>{pct}</b>%</span></div>
+              <div className="adh-txt"><b>{pct === 100 ? 'All done for today' : `${schedule.length - taken} dose${schedule.length - taken === 1 ? '' : 's'} left today`}</b><small>4-day full streak before today</small></div>
+            </div>
+            <div className="bars" onMouseLeave={() => setHover(null)}>
+              {week.map((v, i) => (
+                <div key={i} className={`bar-col ${i === 6 ? 'today' : ''}`} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex={0} aria-label={`${labels[i]} ${v}%`}>
+                  <span className={`bar-tip ${hover === i ? 'show' : ''}`}>{v}%</span>
+                  <i style={{ height: Math.max(6, v) + '%' }} className={v === 100 ? 'full' : v < 80 ? 'low' : ''} />
+                  <small>{labels[i]}</small>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          {/* Status */}
+          <Card className="c-status" title="Safety status" icon={ShieldCheck}>
+            <div className={`status ${alerts.length ? (critCount ? 'bad' : 'warn') : 'good'}`}>
+              {alerts.length ? <ShieldAlert size={34} /> : <ShieldCheck size={34} />}
+              <b>{alerts.length ? `${alerts.length} item${alerts.length > 1 ? 's' : ''} to review` : 'No conflicts found'}</b>
+              <small>{alerts.length ? 'See the explanations below and raise them with a pharmacist.' : 'Checked against all rules in this demo set.'}</small>
+            </div>
+            <dl className="kv"><div><dt>Medicines</dt><dd>{schedule.length}</dd></div><div><dt>Allergies</dt><dd>{allergies.length}</dd></div><div><dt>Rules run</dt><dd>{alerts.length ? 'Flagged' : 'Clear'}</dd></div></dl>
+          </Card>
+
+          {/* Safety checker */}
+          <Card className="c-check" title="Check a new medicine" icon={Search} right={<span className="hint">Screens against your list and allergies</span>}>
+            <label className="search"><Search size={16} /><input value={query} onChange={(e) => { setQuery(e.target.value); setCandidate(null) }} placeholder="Search a medicine, brand or ingredient" aria-label="Search medicine" /></label>
+            <div className="chips" role="listbox" aria-label="Medicine suggestions">
+              {!query && <span className="chips-l">Try:</span>}
+              {quickList.map((m) => (
+                <button key={m.id} role="option" aria-selected={candidate === m.id} className={`chip ${candidate === m.id ? 'on' : ''}`} onClick={() => setCandidate(m.id)}>{m.name}</button>
+              ))}
+              {query && !quickList.length && <span className="chips-l">No match in the demo catalog.</span>}
+            </div>
+            <div className="result" aria-live="polite">
+              {!candidate && <p className="placeholder"><Info size={15} /> Pick a medicine to see how it fits with what you already take.</p>}
+              {candidate && alreadyOn && <p className="placeholder"><Info size={15} /> {getMed(candidate).name} is already on your list.</p>}
+              {candidate && !alreadyOn && result && (
+                <>
+                  <div className="res-h"><b>{getMed(candidate).name}</b> <small>{getMed(candidate).cls} · {getMed(candidate).strengths.join(' / ')}</small></div>
+                  {result.length === 0 && (
+                    <div className="alert good"><ShieldCheck size={18} /><div><b>No known conflicts in the demo rules</b><p>The demo covers a limited set of medicines. Confirm with a pharmacist before starting anything new.</p></div></div>
+                  )}
+                  {result.map((a) => (
+                    <article key={a.key} className={`alert ${SEV[a.severity].cls}`}>
+                      <AlertTriangle size={18} />
+                      <div>
+                        <div className="a-top"><span className="sev">{SEV[a.severity].label}</span><span className="rule">{a.kind} · Rule {a.rule}</span></div>
+                        <b>{a.title}</b>
+                        {a.pair && <small className="pair">{a.pair}</small>}
+                        <p><strong>Why:</strong> {a.why}</p>
+                        <p><strong>Next step:</strong> {a.next}</p>
+                      </div>
+                    </article>
+                  ))}
+                  <div className="res-act">
+                    <button className="btn primary sm" onClick={addCandidate}><Plus size={15} /> {result.length ? 'Add anyway (prescriber approved)' : 'Add to my schedule'}</button>
+                    <button className="btn ghost sm" onClick={() => setCandidate(null)}>Dismiss</button>
+                  </div>
+                </>
+              )}
+            </div>
+          </Card>
+
+          {/* Alerts */}
+          <Card className="c-alerts" title="Active alerts" icon={AlertTriangle} right={<span className={`count ${alerts.length ? 'warn' : ''}`}>{alerts.length}</span>}>
+            {alerts.length === 0 && <div className="alert good"><ShieldCheck size={18} /><div><b>All clear</b><p>No interactions, duplicates or allergy matches among your current medicines.</p></div></div>}
+            <div className="alert-list">
+              {alerts.map((a) => (
+                <article key={a.key} className={`alert ${SEV[a.severity].cls}`}>
+                  <AlertTriangle size={18} />
+                  <div>
+                    <div className="a-top"><span className="sev">{SEV[a.severity].label}</span><span className="rule">{a.kind} · {a.rule}</span></div>
+                    <b>{a.title}</b>
+                    <p>{a.why}</p>
+                    <p className="nx"><strong>Next:</strong> {a.next}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+            <ul className="checks">
+              <li><Check size={15} /> <span><b>Interactions</b> screened across {schedule.length} medicines</span></li>
+              <li><Check size={15} /> <span><b>Duplicates</b> matched by active ingredient</span></li>
+              <li><Check size={15} /> <span><b>Allergies</b> compared against {allergies.length} recorded</span></li>
+            </ul>
+          </Card>
+
+          {/* Care circle */}
+          <Card className="c-care" title="Care Circle" icon={Users}>
+            <div className="members">
+              <div className="member"><span className="av a">A</span><span><b>Aarav</b><small>Son · missed-dose alerts</small></span></div>
+              <div className="member"><span className="av b"><Stethoscope size={16} /></span><span><b>Dr. Iyer</b><small>Weekly adherence report</small></span></div>
+            </div>
+            <div className="seg" role="group" aria-label="Notify after">
+              <span>Notify after</span>
+              {[15, 30, 60].map((g) => <button key={g} className={grace === g ? 'on' : ''} onClick={() => setGrace(g)} aria-pressed={grace === g}>{g} min</button>)}
+            </div>
+            <button className="btn amber sm full" onClick={missed}><Bell size={15} /> Simulate a missed dose</button>
+            <ul className="feed">
+              {feed.map((f) => <li key={f.id} className={tl(f)}><i /><span><small>{f.t}</small>{f.msg}</span></li>)}
+            </ul>
+          </Card>
+
+          {/* Refills */}
+          <Card className="c-refill" title="Refill tracker" icon={PackageOpen}>
+            <ul className="refills">
+              {schedule.map((s) => {
+                const m = getMed(s.medId); const left = stock[s.medId] ?? 30; const low = left <= 7
+                return (
+                  <li key={s.id}>
+                    <div className="rf-t"><b>{m.name}</b><small className={low ? 'low' : ''}>{left} days left</small></div>
+                    <div className="rf-bar"><i className={low ? 'low' : ''} style={{ width: Math.min(100, (left / 30) * 100) + '%' }} /></div>
+                    {low && (
+                      <button className="link-btn" disabled={reminded[s.medId]} onClick={() => { setReminded((r) => ({ ...r, [s.medId]: true })); notify(`Refill reminder set for ${m.name}`) }}>
+                        {reminded[s.medId] ? 'Reminder set' : 'Remind me to refill'}
+                      </button>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+            {lowest && (
+              <div className={`next-refill ${lowest.left <= 7 ? '' : 'ok'}`}>
+                <PackageOpen size={16} /> <span>Next refill: <b>{getMed(lowest.medId).name}</b> in {lowest.left} days</span>
+              </div>
+            )}
+          </Card>
+
+          {/* Allergies */}
+          <Card className="c-allergy" title="Allergies & conditions" icon={ShieldAlert}>
+            <p className="muted-p">Toggle what applies. Alerts update instantly.</p>
+            <div className="toggles">
+              {ALLERGY_OPTIONS.map((a) => {
+                const on = allergies.includes(a.id)
+                return (
+                  <button key={a.id} className={`tg ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setAllergies((x) => (on ? x.filter((i) => i !== a.id) : [...x, a.id]))}>
+                    <span className="sw"><i /></span><span><b>{a.label}</b><small>{on ? 'Recorded' : 'Not recorded'}</small></span>
+                  </button>
+                )
+              })}
+            </div>
+            <div className="sub-h">Conditions (demo)</div>
+            <div className="cond"><span>Type 2 diabetes</span><span>Hypertension</span><span>High cholesterol</span></div>
+            <p className="tip"><Info size={14} /> Try adding Ibuprofen, then switch on NSAIDs.</p>
+          </Card>
+        </div>
+      </div>
+      <div className="toasts" aria-live="polite">{toasts.map((t) => <div key={t.id} className={`toast ${t.tone}`}>{t.msg}<button onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))} aria-label="Dismiss"><X size={13} /></button></div>)}</div>
+    </section>
+  )
+}
