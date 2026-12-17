@@ -53,6 +53,7 @@ export default function Dashboard() {
 
   const medIds = schedule.map((s) => s.medId)
   const alerts = useMemo(() => runChecks(medIds, allergies), [schedule, allergies]) // eslint-disable-line
+  console.log("Safety alerts:", alerts)
   const taken = schedule.filter((s) => s.taken).length
   const pct = schedule.length ? Math.round((taken / schedule.length) * 100) : 0
   const week = [...BASE_DAYS, pct]
@@ -225,6 +226,11 @@ export default function Dashboard() {
                     <b>{a.title}</b>
                     <p>{a.why}</p>
                     <p className="nx"><strong>Next:</strong> {a.next}</p>
+                    {a.source && (
+                      <p className="nx">
+                        <strong>Evidence:</strong> {a.source}
+                      </p>
+                      )}
                   </div>
                 </article>
               ))}

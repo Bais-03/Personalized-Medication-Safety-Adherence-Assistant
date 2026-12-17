@@ -16,6 +16,21 @@ export const CATALOG = [
   { id: 'paracetamol', name: 'Paracetamol', brand: 'Generic', ingredient: 'paracetamol', cls: 'Analgesic', strengths: ['500 mg', '650 mg'] },
   { id: 'dolo', name: 'Dolo 650', brand: 'Micro Labs', ingredient: 'paracetamol', cls: 'Analgesic', strengths: ['650 mg'] },
   { id: 'crocin', name: 'Crocin', brand: 'GSK', ingredient: 'paracetamol', cls: 'Analgesic', strengths: ['500 mg'] },
+  { id: 'naproxen', name: 'Naproxen', brand: 'Naprosyn', ingredient: 'naproxen', cls: 'NSAID', strengths: ['250 mg', '500 mg'] },
+  { id: 'diclofenac', name: 'Diclofenac', brand: 'Voveran', ingredient: 'diclofenac', cls: 'NSAID', strengths: ['50 mg'] },
+  { id: 'celecoxib', name: 'Celecoxib', brand: 'Celebrex', ingredient: 'celecoxib', cls: 'COX-2 inhibitor', strengths: ['100 mg', '200 mg'] },
+  { id: 'ketorolac', name: 'Ketorolac', brand: 'Ketorol', ingredient: 'ketorolac', cls: 'NSAID', strengths: ['10 mg'] },
+  { id: 'sertraline', name: 'Sertraline', brand: 'Zoloft', ingredient: 'sertraline', cls: 'SSRI', strengths: ['50 mg'] },
+  { id: 'fluoxetine', name: 'Fluoxetine', brand: 'Prozac', ingredient: 'fluoxetine', cls: 'SSRI', strengths: ['20 mg'] },
+  { id: 'heparin', name: 'Heparin', brand: 'Generic', ingredient: 'heparin', cls: 'Anticoagulant', strengths: ['5000 units'] },
+  { id: 'dabigatran', name: 'Dabigatran', brand: 'Pradaxa', ingredient: 'dabigatran', cls: 'Anticoagulant', strengths: ['110 mg', '150 mg'] },
+  { id: 'amiodarone', name: 'Amiodarone', brand: 'Cordarone', ingredient: 'amiodarone', cls: 'Antiarrhythmic', strengths: ['200 mg'] },
+  { id: 'clarithromycin', name: 'Clarithromycin', brand: 'Klaricid', ingredient: 'clarithromycin', cls: 'Macrolide antibiotic', strengths: ['250 mg', '500 mg'] },
+  { id: 'erythromycin', name: 'Erythromycin', brand: 'Erythrocin', ingredient: 'erythromycin', cls: 'Macrolide antibiotic', strengths: ['250 mg', '500 mg'] },
+  { id: 'gemfibrozil', name: 'Gemfibrozil', brand: 'Lopid', ingredient: 'gemfibrozil', cls: 'Fibrate', strengths: ['600 mg'] },
+  { id: 'colchicine', name: 'Colchicine', brand: 'Colchicine', ingredient: 'colchicine', cls: 'Anti-gout', strengths: ['0.5 mg'] },
+  { id: 'repaglinide', name: 'Repaglinide', brand: 'Repaglinide', ingredient: 'repaglinide', cls: 'Antidiabetic', strengths: ['0.5 mg', '1 mg'] },
+  { id: 'fluconazole', name: 'Fluconazole', brand: 'Forcan', ingredient: 'fluconazole', cls: 'Antifungal', strengths: ['150 mg'] },
 ]
 
 export const ALLERGY_OPTIONS = [
@@ -25,16 +40,223 @@ export const ALLERGY_OPTIONS = [
 
 // severity: major | moderate | minor
 export const INTERACTION_RULES = [
-  { id: 'R-101', a: 'warfarin', b: 'ibuprofen', severity: 'major', title: 'Higher bleeding risk', why: 'NSAIDs irritate the stomach lining and also affect clotting, which stacks on top of warfarin.', next: 'Do not combine without a prescriber. Ask about a non-NSAID pain option.' },
-  { id: 'R-102', a: 'warfarin', b: 'aspirin', severity: 'major', title: 'Higher bleeding risk', why: 'Both reduce clotting through different routes, so bleeding risk rises more than with either one alone.', next: 'Confirm with your doctor that this pairing is intended and monitored.' },
-  { id: 'R-103', a: 'aspirin', b: 'ibuprofen', severity: 'moderate', title: 'Reduced aspirin protection, stomach risk', why: 'Ibuprofen can block aspirin from reaching its target and adds to stomach irritation.', next: 'Ask a pharmacist about timing, or a different pain reliever.' },
-  { id: 'R-104', a: 'clopidogrel', b: 'omeprazole', severity: 'moderate', title: 'Clopidogrel may work less well', why: 'Omeprazole slows the liver enzyme that activates clopidogrel.', next: 'Ask whether a different stomach-protecting medicine suits you better.' },
-  { id: 'R-105', a: 'lisinopril', b: 'spironolactone', severity: 'moderate', title: 'Potassium can climb too high', why: 'Both medicines make the body hold on to potassium. Together the level can rise.', next: 'Usually managed with blood tests. Keep those appointments.' },
-  { id: 'R-106', a: 'simvastatin', b: 'amlodipine', severity: 'moderate', title: 'Simvastatin dose cap applies', why: 'Amlodipine raises simvastatin levels, increasing the chance of muscle side effects.', next: 'Ask your prescriber about the dose limit or an alternative statin.' },
-  { id: 'R-107', a: 'lisinopril', b: 'ibuprofen', severity: 'moderate', title: 'Weaker blood-pressure control, kidney strain', why: 'NSAIDs can blunt ACE inhibitors and put extra load on the kidneys.', next: 'Limit NSAID use and mention it at your next review.' },
-  { id: 'R-108', a: 'clopidogrel', b: 'aspirin', severity: 'moderate', title: 'Additive bleeding risk', why: 'Two antiplatelets together raise bleeding risk. This is sometimes intentional.', next: 'Fine if prescribed together. If not, check with your doctor.' },
-  { id: 'R-109', a: 'warfarin', b: 'paracetamol', severity: 'minor', title: 'Regular high doses can shift INR', why: 'Frequent paracetamol use can nudge warfarin effect upward over several days.', next: 'Occasional use is usually fine. Tell your clinic if you take it daily.' },
-]
+  // Warfarin: increased bleeding risk / INR changes
+  {
+    id: "R-101", a: "warfarin", b: "ibuprofen", severity: "major",
+    title: "Warfarin + Ibuprofen",
+    why: "Concomitant use increases the risk of serious bleeding.",
+    next: "Requires clinician review and monitoring for bleeding.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ee94789-72d2-4c42-9dbd-0501e9767d97"
+  },
+  {
+    id: "R-102", a: "warfarin", b: "aspirin", severity: "major",
+    title: "Warfarin + Aspirin",
+    why: "Both medicines affect hemostasis and can increase bleeding risk.",
+    next: "Requires clinician review and bleeding-risk monitoring.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ee94789-72d2-4c42-9dbd-0501e9767d97"
+  },
+  {
+    id: "R-103", a: "warfarin", b: "clopidogrel", severity: "major",
+    title: "Warfarin + Clopidogrel",
+    why: "Combining anticoagulant and antiplatelet therapy increases bleeding risk.",
+    next: "Requires clinician review and bleeding-risk monitoring.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ee94789-72d2-4c42-9dbd-0501e9767d97"
+  },
+  {
+    id: "R-104", a: "warfarin", b: "naproxen", severity: "major",
+    title: "Warfarin + Naproxen",
+    why: "Concurrent NSAID use can increase bleeding risk with warfarin.",
+    next: "Requires clinician review and monitoring for bleeding.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ee94789-72d2-4c42-9dbd-0501e9767d97"
+  },
+  {
+    id: "R-105", a: "warfarin", b: "diclofenac", severity: "major",
+    title: "Warfarin + Diclofenac",
+    why: "Concurrent NSAID use can increase bleeding risk with warfarin.",
+    next: "Requires clinician review and monitoring for bleeding.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ee94789-72d2-4c42-9dbd-0501e9767d97"
+  },
+  {
+    id: "R-106", a: "warfarin", b: "celecoxib", severity: "major",
+    title: "Warfarin + Celecoxib",
+    why: "Concurrent NSAID use can increase bleeding risk with warfarin.",
+    next: "Requires clinician review and monitoring for bleeding.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ee94789-72d2-4c42-9dbd-0501e9767d97"
+  },
+  {
+    id: "R-107", a: "warfarin", b: "ketorolac", severity: "major",
+    title: "Warfarin + Ketorolac",
+    why: "Concurrent NSAID use can increase bleeding risk with warfarin.",
+    next: "Requires clinician review and monitoring for bleeding.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ee94789-72d2-4c42-9dbd-0501e9767d97"
+  },
+  {
+    id: "R-108", a: "warfarin", b: "sertraline", severity: "major",
+    title: "Warfarin + Sertraline",
+    why: "SSRIs may increase bleeding risk when used with warfarin.",
+    next: "Requires clinician review and monitoring for bleeding.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ee94789-72d2-4c42-9dbd-0501e9767d97"
+  },
+  {
+    id: "R-109", a: "warfarin", b: "fluoxetine", severity: "major",
+    title: "Warfarin + Fluoxetine",
+    why: "SSRIs may increase bleeding risk and fluoxetine may affect warfarin metabolism.",
+    next: "Requires clinician review and closer INR and bleeding-risk monitoring.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ee94789-72d2-4c42-9dbd-0501e9767d97"
+  },
+  {
+    id: "R-110", a: "warfarin", b: "heparin", severity: "major",
+    title: "Warfarin + Heparin",
+    why: "Concurrent anticoagulant treatment can increase bleeding risk.",
+    next: "Requires clinician-directed anticoagulation management.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ee94789-72d2-4c42-9dbd-0501e9767d97"
+  },
+  {
+    id: "R-111", a: "warfarin", b: "dabigatran", severity: "major",
+    title: "Warfarin + Dabigatran",
+    why: "Concurrent anticoagulant use can increase bleeding risk.",
+    next: "Requires clinician review of anticoagulation therapy.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ee94789-72d2-4c42-9dbd-0501e9767d97"
+  },
+  {
+    id: "R-112", a: "warfarin", b: "amiodarone", severity: "major",
+    title: "Warfarin + Amiodarone",
+    why: "Amiodarone may increase warfarin effect and INR through metabolic inhibition.",
+    next: "Requires clinician review and closer INR monitoring.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=541c9a70-adaf-4ef3-94ba-ad4e70dfa057"
+  },
+  {
+    id: "R-113", a: "warfarin", b: "clarithromycin", severity: "moderate",
+    title: "Warfarin + Clarithromycin",
+    why: "Antibiotic use may alter INR and anticoagulant response.",
+    next: "Requires clinician review and INR monitoring when starting or stopping.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=541c9a70-adaf-4ef3-94ba-ad4e70dfa057"
+  },
+  {
+    id: "R-114", a: "warfarin", b: "erythromycin", severity: "moderate",
+    title: "Warfarin + Erythromycin",
+    why: "Antibiotic use may alter INR and anticoagulant response.",
+    next: "Requires clinician review and INR monitoring when starting or stopping.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=541c9a70-adaf-4ef3-94ba-ad4e70dfa057"
+  },
+  {
+    id: "R-115", a: "warfarin", b: "fluconazole", severity: "major",
+    title: "Warfarin + Fluconazole",
+    why: "Fluconazole inhibits warfarin metabolism and may increase INR and bleeding risk.",
+    next: "Requires clinician review and closer INR monitoring.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=541c9a70-adaf-4ef3-94ba-ad4e70dfa057"
+  },
+
+  // Statin interactions
+  {
+    id: "R-116", a: "simvastatin", b: "amlodipine", severity: "moderate",
+    title: "Simvastatin + Amlodipine",
+    why: "Amlodipine increases simvastatin exposure; dose limits apply.",
+    next: "Requires clinician review of simvastatin dose and muscle symptoms.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=db0f4c5a-e8e4-3ab1-e053-2995a90a1f9a"
+  },
+  {
+    id: "R-117", a: "simvastatin", b: "amiodarone", severity: "moderate",
+    title: "Simvastatin + Amiodarone",
+    why: "Amiodarone increases simvastatin exposure and muscle toxicity risk; dose limits apply.",
+    next: "Requires clinician review of simvastatin dose and muscle symptoms.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=db0f4c5a-e8e4-3ab1-e053-2995a90a1f9a"
+  },
+  {
+    id: "R-118", a: "simvastatin", b: "gemfibrozil", severity: "major",
+    title: "Simvastatin + Gemfibrozil",
+    why: "The combination is associated with increased statin-related muscle toxicity risk and is recommended to be avoided.",
+    next: "Requires clinician review of lipid-lowering therapy.",
+    source: "https://tools.acc.org/LDL/index.html"
+  },
+  {
+    id: "R-119", a: "simvastatin", b: "clarithromycin", severity: "major",
+    title: "Simvastatin + Clarithromycin",
+    why: "Clarithromycin inhibits CYP3A4 and can increase simvastatin exposure and muscle toxicity risk.",
+    next: "Requires clinician review before concurrent use.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=db0f4c5a-e8e4-3ab1-e053-2995a90a1f9a"
+  },
+  {
+    id: "R-120", a: "simvastatin", b: "erythromycin", severity: "major",
+    title: "Simvastatin + Erythromycin",
+    why: "Erythromycin can inhibit statin metabolism and increase muscle toxicity risk.",
+    next: "Requires clinician review before concurrent use.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=db0f4c5a-e8e4-3ab1-e053-2995a90a1f9a"
+  },
+  {
+    id: "R-121", a: "simvastatin", b: "fluconazole", severity: "moderate",
+    title: "Simvastatin + Fluconazole",
+    why: "Fluconazole may increase statin exposure and muscle toxicity risk.",
+    next: "Requires clinician review and monitoring for muscle symptoms.",
+    source: "https://tools.acc.org/LDL/index.html"
+  },
+  {
+    id: "R-122", a: "simvastatin", b: "colchicine", severity: "moderate",
+    title: "Simvastatin + Colchicine",
+    why: "Concurrent use may increase the risk of muscle-related toxicity.",
+    next: "Requires clinician review and monitoring for muscle symptoms.",
+    source: "https://tools.acc.org/LDL/index.html"
+  },
+  {
+    id: "R-123", a: "atorvastatin", b: "gemfibrozil", severity: "major",
+    title: "Atorvastatin + Gemfibrozil",
+    why: "The combination is associated with increased statin-related muscle toxicity risk and is recommended to be avoided.",
+    next: "Requires clinician review of lipid-lowering therapy.",
+    source: "https://tools.acc.org/LDL/index.html"
+  },
+  {
+    id: "R-124", a: "atorvastatin", b: "clarithromycin", severity: "moderate",
+    title: "Atorvastatin + Clarithromycin",
+    why: "Clarithromycin can increase statin exposure and myopathy risk.",
+    next: "Requires clinician review for interaction management and muscle toxicity.",
+    source: "https://tools.acc.org/LDL/index.html"
+  },
+  {
+    id: "R-125", a: "atorvastatin", b: "erythromycin", severity: "moderate",
+    title: "Atorvastatin + Erythromycin",
+    why: "Erythromycin may increase statin exposure and muscle toxicity risk.",
+    next: "Requires clinician review and monitoring for muscle symptoms.",
+    source: "https://tools.acc.org/LDL/index.html"
+  },
+  {
+    id: "R-126", a: "atorvastatin", b: "fluconazole", severity: "moderate",
+    title: "Atorvastatin + Fluconazole",
+    why: "Fluconazole may increase statin exposure and muscle toxicity risk.",
+    next: "Requires clinician review and monitoring for muscle symptoms.",
+    source: "https://tools.acc.org/LDL/index.html"
+  },
+  {
+    id: "R-127", a: "atorvastatin", b: "colchicine", severity: "moderate",
+    title: "Atorvastatin + Colchicine",
+    why: "Concurrent use may increase the risk of muscle-related toxicity.",
+    next: "Requires clinician review and monitoring for muscle symptoms.",
+    source: "https://tools.acc.org/LDL/index.html"
+  },
+
+  // Lisinopril interactions
+  {
+    id: "R-128", a: "lisinopril", b: "spironolactone", severity: "moderate",
+    title: "Lisinopril + Spironolactone",
+    why: "Both medicines can increase serum potassium and raise hyperkalemia risk.",
+    next: "Requires clinician review and frequent serum potassium monitoring.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=faade1f8-f901-40f9-a5a2-2a00e8aa94d1"
+  },
+  {
+    id: "R-129", a: "lisinopril", b: "ibuprofen", severity: "moderate",
+    title: "Lisinopril + Ibuprofen",
+    why: "NSAIDs may reduce antihypertensive effect and increase renal impairment risk with ACE inhibitors.",
+    next: "Requires clinician review and renal function monitoring, especially in at-risk patients.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=faade1f8-f901-40f9-a5a2-2a00e8aa94d1"
+  },
+  {
+    id: "R-130", a: "lisinopril", b: "naproxen", severity: "moderate",
+    title: "Lisinopril + Naproxen",
+    why: "NSAIDs may reduce antihypertensive effect and increase renal impairment risk with ACE inhibitors.",
+    next: "Requires clinician review and renal function monitoring, especially in at-risk patients.",
+    source: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=faade1f8-f901-40f9-a5a2-2a00e8aa94d1"
+  }
+];
+
 
 const byId = Object.fromEntries(CATALOG.map((m) => [m.id, m]))
 export const getMed = (id) => byId[id]
@@ -79,7 +301,7 @@ export function runChecks(medIds, allergyIds) {
     if (hit(r.a) && hit(r.b)) {
       const meds = ids.filter((id) => [r.a, r.b].includes(byId[id].ingredient))
       alerts.push({ key: r.id, rule: r.id, kind: 'Interaction', severity: r.severity, meds, title: r.title,
-        why: r.why, next: r.next, pair: `${cap(r.a)} + ${cap(r.b)}` })
+        why: r.why, next: r.next, source: r.source, pair: `${cap(r.a)} + ${cap(r.b)}` })
     }
   }
   return alerts.sort((x, y) => SEVERITY_ORDER[x.severity] - SEVERITY_ORDER[y.severity])
