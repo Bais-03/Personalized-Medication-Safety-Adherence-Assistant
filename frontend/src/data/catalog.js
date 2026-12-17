@@ -295,6 +295,48 @@ export function runChecks(medIds, allergyIds) {
     }
   }
 
+  // Duplicate therapeutic class
+  const classGroups = {};
+
+  ids.forEach(id => {
+    const m = byId[id];
+    if (!m) return;
+
+    // Only screen classes where duplicate therapy
+    // may create meaningful medication safety risks.
+    const monitoredClasses = [
+      "NSAID",
+      "Statin",
+      "Anticoagulant",
+      "SSRI"
+    ];
+
+    if (!monitoredClasses.includes(m.cls)) return;
+
+    classGroups[m.cls] ||= [];
+    classGroups[m.cls].push(id);
+  });
+
+  Object.entries(classGroups).forEach(([cls, list]) => {
+    // Only flag different active ingredients.
+    const ingredients = [
+      ...new Set(list.map(id => byId[id].ingredient))
+    ];
+
+    if (ingredients.length > 1) {
+      alerts.push({
+        key: `dup-class-${cls}`,
+        rule: "D-002",
+        kind: "duplicate-class",
+        severity: "moderate",
+        meds: list,
+        title: `Possible therapeutic duplication: ${cls}`,
+        why: `Multiple medicines from the ${cls} class are present. This may increase adverse-effect risk or indicate overlapping therapy.`,
+        next: "Review the indication, dosing, and intended duration with a clinician."
+      });
+    }
+  });
+
   // Pairwise interactions
   for (const r of INTERACTION_RULES) {
     const hit = (x) => ids.some((id) => byId[id].ingredient === x)
