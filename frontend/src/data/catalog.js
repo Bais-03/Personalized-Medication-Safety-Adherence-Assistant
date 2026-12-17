@@ -33,10 +33,81 @@ export const CATALOG = [
   { id: 'fluconazole', name: 'Fluconazole', brand: 'Forcan', ingredient: 'fluconazole', cls: 'Antifungal', strengths: ['150 mg'] },
 ]
 
+
 export const ALLERGY_OPTIONS = [
-  { id: 'penicillin', label: 'Penicillin', blocks: ['amoxicillin'], why: 'Amoxicillin belongs to the penicillin family, so a recorded penicillin allergy is a direct match.' },
-  { id: 'nsaid', label: 'NSAIDs', blocks: ['ibuprofen', 'aspirin'], why: 'Ibuprofen and aspirin are NSAIDs. A recorded NSAID sensitivity can mean rash, wheeze or swelling.' },
-]
+  {
+    id: 'penicillin',
+    label: 'Penicillin',
+    blocks: ['amoxicillin'],
+    why: 'Amoxicillin is a penicillin-family antibiotic. A recorded penicillin allergy requires review before use.'
+  },
+  {
+    id: 'nsaid',
+    label: 'NSAID hypersensitivity',
+    blocks: ['ibuprofen', 'aspirin', 'naproxen', 'diclofenac', 'ketorolac'],
+    why: 'Some NSAID hypersensitivity reactions cross-react across multiple non-selective NSAIDs. The reaction history and specific tolerated medicines must be reviewed.'
+  },
+  {
+    id: 'ibuprofen',
+    label: 'Ibuprofen allergy',
+    blocks: ['ibuprofen'],
+    why: 'A recorded allergy to ibuprofen is a direct match. Whether other NSAIDs are safe depends on the type of reaction and requires clinical assessment.'
+  },
+  {
+    id: 'aspirin',
+    label: 'Aspirin allergy',
+    blocks: ['aspirin'],
+    why: 'A recorded aspirin allergy is a direct match. Cross-reactivity with other NSAIDs depends on the hypersensitivity phenotype.'
+  },
+  {
+    id: 'macrolide',
+    label: 'Macrolide antibiotic allergy',
+    blocks: ['clarithromycin', 'erythromycin'],
+    why: 'A recorded macrolide allergy requires review before use. Cross-reactivity between macrolides is uncertain and should not be assumed for every patient.'
+  },
+  {
+    id: 'statin',
+    label: 'Statin allergy',
+    blocks: ['simvastatin', 'atorvastatin'],
+    why: 'A recorded statin allergy requires review before use. Allergy to one statin does not automatically establish allergy to all statins.'
+  },
+  {
+    id: 'metformin',
+    label: 'Metformin allergy',
+    blocks: ['metformin'],
+    why: 'A recorded metformin allergy is a direct medication match and requires clinician review.'
+  },
+  {
+    id: 'lisinopril',
+    label: 'Lisinopril allergy',
+    blocks: ['lisinopril'],
+    why: 'A recorded lisinopril allergy is a direct match. A history of ACE-inhibitor-related angioedema requires particular caution and clinical review.'
+  },
+  {
+    id: 'spironolactone',
+    label: 'Spironolactone allergy',
+    blocks: ['spironolactone'],
+    why: 'A recorded spironolactone allergy is a direct medication match and requires clinician review.'
+  },
+  {
+    id: 'clopidogrel',
+    label: 'Clopidogrel allergy',
+    blocks: ['clopidogrel'],
+    why: 'A recorded clopidogrel allergy is a direct medication match and requires clinician review.'
+  },
+  {
+    id: 'warfarin',
+    label: 'Warfarin allergy',
+    blocks: ['warfarin'],
+    why: 'A recorded warfarin allergy is a direct medication match and requires clinician review.'
+  },
+  {
+    id: 'amoxicillin',
+    label: 'Amoxicillin allergy',
+    blocks: ['amoxicillin'],
+    why: 'A recorded amoxicillin allergy is a direct medication match. The nature of the reaction and related beta-lactam history should be reviewed.'
+  }
+];
 
 // severity: major | moderate | minor
 export const INTERACTION_RULES = [
