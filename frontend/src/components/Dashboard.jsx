@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { CATALOG, ALLERGY_OPTIONS, CONDITION_OPTIONS, INITIAL_SCHEDULE, getMed, runChecks } from '../data/catalog.js'
 import { Capsule, Tablet } from './Illustrations.jsx'
-
+import { runSafetyTests } from '../data/safetyTests'
 
 const fmt = (t) => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
 const SEV = {
@@ -122,6 +122,9 @@ export default function Dashboard() {
   }
   const tl = (ts) => ts.tone
   useEffect(() => { if (candidate && !CATALOG.find((m) => m.id === candidate)) setCandidate(null) }, [candidate])
+  useEffect(() => {
+    runSafetyTests()
+  }, [])
 
   const lowest = schedule.map((s) => ({ medId: s.medId, left: stock[s.medId] ?? 30 })).sort((a, b) => a.left - b.left)[0]
   const critCount = alerts.filter((a) => a.severity === 'critical' || a.severity === 'major').length
