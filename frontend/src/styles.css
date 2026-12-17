@@ -258,6 +258,7 @@ section{padding:76px 0}
   color: #0B2B2E;
   position: relative;
   overflow: hidden;
+  transition: background 0.3s ease, color 0.3s ease;
 }
 
 .features::before {
@@ -278,8 +279,50 @@ section{padding:76px 0}
 }
 
 .features h2 em {
-  color: #0F766E;
+  color: #2DD4BF;
 }
+
+/* Features section - Dark Mode */
+[data-theme="dark"] .features {
+  background: linear-gradient(
+    135deg,
+    #0F2938,
+    #08212B,
+    #061820
+  );
+  color: #E2F4F5;
+}
+
+[data-theme="dark"] .features .sec-head p {
+  color: #A5C3CB;
+}
+
+[data-theme="dark"] .features h2 {
+  color: #E2F4F5;
+}
+
+[data-theme="dark"] .features .bt {
+  background: #1E293B;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .features .bt:hover {
+  background: #263548;
+  border-color: #0F766E;
+}
+
+[data-theme="dark"] .features .bt h3 {
+  color: #F1F5F9;
+}
+
+[data-theme="dark"] .features .bt p {
+  color: #CBD5E1;
+}
+
+[data-theme="dark"] .features .bt .bt-ic {
+  color: #5EEAD4;
+}
+
 .bento{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .bt {
   background: rgba(255,255,255,.85);
