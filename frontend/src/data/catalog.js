@@ -109,6 +109,79 @@ export const ALLERGY_OPTIONS = [
   }
 ];
 
+// CONDITION_OPTIONS
+export const CONDITION_OPTIONS = [
+  {
+    id: 'diabetes',
+    label: 'Type 2 diabetes'
+  },
+  {
+    id: 'hypertension',
+    label: 'Hypertension'
+  },
+  {
+    id: 'high-cholesterol',
+    label: 'High cholesterol'
+  },
+  {
+    id: 'kidney-disease',
+    label: 'Chronic kidney disease'
+  },
+  {
+    id: 'heart-failure',
+    label: 'Heart failure'
+  },
+  {
+    id: 'history-of-ulcer',
+    label: 'History of stomach ulcer'
+  }
+];
+
+//CONDITION_RULES
+
+export const CONDITION_RULES = [
+  {
+    id: 'C-101',
+    condition: 'hypertension',
+    ingredient: 'ibuprofen',
+    severity: 'moderate',
+    title: 'Ibuprofen may worsen hypertension',
+    why: 'NSAIDs such as ibuprofen may raise blood pressure or worsen existing hypertension.',
+    next: 'Review blood pressure control and the need for ibuprofen with a clinician.',
+    source: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=6f7e255f-48c9-4366-8725-7f8cbe1bb75'
+  },
+  {
+    id: 'C-102',
+    condition: 'kidney-disease',
+    ingredient: 'ibuprofen',
+    severity: 'major',
+    title: 'Ibuprofen requires kidney-risk review',
+    why: 'NSAIDs can reduce kidney blood flow and may worsen renal function, particularly in patients with impaired kidney function.',
+    next: 'Have a clinician or pharmacist review kidney function, dose, and alternatives before use.',
+    source: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=b1e75287-b78b-48ec-bae2-92190a47ce13'
+  },
+  {
+    id: 'C-103',
+    condition: 'heart-failure',
+    ingredient: 'ibuprofen',
+    severity: 'major',
+    title: 'Ibuprofen may worsen heart failure',
+    why: 'NSAIDs may cause fluid retention and edema and can increase the risk of worsening heart failure.',
+    next: 'Seek clinician review before using ibuprofen, especially with severe heart failure.',
+    source: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=6f7e255f-48c9-4366-8725-7f8cbe1bb75'
+  },
+  {
+    id: 'C-104',
+    condition: 'history-of-ulcer',
+    ingredient: 'ibuprofen',
+    severity: 'major',
+    title: 'Ibuprofen may increase gastrointestinal bleeding risk',
+    why: 'NSAIDs can cause gastrointestinal ulceration and bleeding. A previous peptic ulcer or GI bleed increases risk.',
+    next: 'Review the medication and safer alternatives with a clinician before use.',
+    source: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/022348s028lbl.pdf'
+  }
+];
+
 // severity: major | moderate | minor
 export const INTERACTION_RULES = [
   // Warfarin: increased bleeding risk / INR changes
@@ -334,7 +407,7 @@ export const getMed = (id) => byId[id]
 export const SEVERITY_ORDER = { critical: 0, major: 1, moderate: 2, minor: 3 }
 
 // Same input always gives the same alerts.
-export function runChecks(medIds, allergyIds) {
+export function runChecks(medIds, allergyIds, conditions = []) {
   const alerts = []
   const ids = [...new Set(medIds)]
 
@@ -407,6 +480,29 @@ export function runChecks(medIds, allergyIds) {
       });
     }
   });
+
+  // Condition-based safety cautions
+  for (const r of CONDITION_RULES) {
+    if (!conditions.includes(r.condition)) continue;
+
+    const meds = ids.filter(
+      id => byId[id]?.ingredient === r.ingredient
+    );
+
+    if (meds.length > 0) {
+      alerts.push({
+        key: r.id,
+        rule: r.id,
+        kind: 'Condition',
+        severity: r.severity,
+        meds,
+        title: r.title,
+        why: r.why,
+        next: r.next,
+        source: r.source
+      });
+    }
+  }
 
   // Pairwise interactions
   for (const r of INTERACTION_RULES) {

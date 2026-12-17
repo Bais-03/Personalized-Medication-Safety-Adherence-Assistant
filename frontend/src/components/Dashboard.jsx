@@ -3,7 +3,7 @@ import {
   Check, RotateCcw, Trash2, Search, Plus, ShieldCheck, ShieldAlert, AlertTriangle, Users, Bell,
   Pill, PackageOpen, Flame, Clock, X, Stethoscope, Info,
 } from 'lucide-react'
-import { CATALOG, ALLERGY_OPTIONS, INITIAL_SCHEDULE, getMed, runChecks } from '../data/catalog.js'
+import { CATALOG, ALLERGY_OPTIONS, CONDITION_OPTIONS, INITIAL_SCHEDULE, getMed, runChecks } from '../data/catalog.js'
 import { Capsule, Tablet } from './Illustrations.jsx'
 
 
@@ -32,6 +32,11 @@ function Card({ className = '', title, icon: Icon, right, children, id }) {
 export default function Dashboard() {
   const [schedule, setSchedule] = useState(INITIAL_SCHEDULE)
   const [allergies, setAllergies] = useState(['penicillin'])
+  const [conditions, setConditions] = useState([
+    'hypertension',
+    'diabetes',
+    'high-cholesterol'
+  ])
   const [query, setQuery] = useState('')
   const [candidate, setCandidate] = useState(null)
   const [feed, setFeed] = useState([
@@ -52,8 +57,10 @@ export default function Dashboard() {
   }
 
   const medIds = schedule.map((s) => s.medId)
-  const alerts = useMemo(() => runChecks(medIds, allergies), [schedule, allergies]) // eslint-disable-line
-  console.log("Safety alerts:", alerts)
+  const alerts = useMemo(
+  () => runChecks(medIds, allergies, conditions),
+  [schedule, allergies, conditions]
+  )
   const taken = schedule.filter((s) => s.taken).length
   const pct = schedule.length ? Math.round((taken / schedule.length) * 100) : 0
   const week = [...BASE_DAYS, pct]
@@ -81,12 +88,23 @@ export default function Dashboard() {
   const matches = CATALOG.filter((m) => !query || (m.name + m.brand + m.ingredient).toLowerCase().includes(query.toLowerCase()))
   const quick = ['ibuprofen', 'crocin', 'warfarin', 'amoxicillin', 'omeprazole', 'spironolactone']
   const quickList = query ? matches.slice(0, 6) : quick.map(getMed)
+  
   const result = useMemo(() => {
     if (!candidate) return null
-    const before = new Set(runChecks(medIds, allergies).map((a) => a.key))
-    const after = runChecks([...medIds, candidate], allergies)
+
+    const before = new Set(
+      runChecks(medIds, allergies, conditions).map((a) => a.key)
+    )
+
+    const after = runChecks(
+      [...medIds, candidate],
+      allergies,
+      conditions
+    )
+
     return after.filter((a) => !before.has(a.key))
-  }, [candidate, schedule, allergies]) // eslint-disable-line
+  }, [candidate, schedule, allergies, conditions]) // eslint-disable-line
+
   const alreadyOn = candidate && medIds.includes(candidate)
 
   const addCandidate = () => {
@@ -296,8 +314,34 @@ export default function Dashboard() {
                 )
               })}
             </div>
-            <div className="sub-h">Conditions (demo)</div>
-            <div className="cond"><span>Type 2 diabetes</span><span>Hypertension</span><span>High cholesterol</span></div>
+            
+            <div className="sub-h">Medical conditions</div>
+
+            <div className="toggles">
+              {CONDITION_OPTIONS.map((c) => {
+                const on = conditions.includes(c.id)
+
+                return (
+                  <button
+                    key={c.id}
+                    className={`tg ${on ? 'on' : ''}`}
+                    aria-pressed={on}
+                    onClick={() =>
+                      setConditions((x) =>
+                        on ? x.filter((i) => i !== c.id) : [...x, c.id]
+                      )
+                    }
+                  >
+                    <span className="sw"><i /></span>
+                    <span>
+                      <b>{c.label}</b>
+                      <small>{on ? 'Recorded' : 'Not recorded'}</small>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
             <p className="tip"><Info size={14} /> Try adding Ibuprofen, then switch on NSAIDs.</p>
           </Card>
         </div>
