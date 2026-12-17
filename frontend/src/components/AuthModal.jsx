@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { X, Eye, EyeOff, ShieldCheck, Check } from 'lucide-react'
 
-export default function AuthModal({ mode, setMode, onClose }) {
+export default function AuthModal({ mode, setMode, onClose, onSuccess }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [pw, setPw] = useState('')
@@ -23,12 +23,22 @@ export default function AuthModal({ mode, setMode, onClose }) {
 
   const submit = (e) => {
     e.preventDefault()
+
     let r = ''
-    if (signup && name.trim().length < 2) r = 'Please enter your name.'
-    else if (!/^\S+@\S+\.\S+$/.test(email.trim())) r = 'Enter a valid email address.'
-    else if (pw.length < 8) r = 'Password must be at least 8 characters.'
+
+    if (signup && name.trim().length < 2) {
+      r = 'Please enter your name.'
+    } else if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      r = 'Enter a valid email address.'
+    } else if (pw.length < 8) {
+      r = 'Password must be at least 8 characters.'
+    }
+
     setErr(r)
-    if (!r) setOk(signup ? 'Account created (demo). Nothing was sent or stored.' : 'Logged in (demo). Nothing was sent or stored.')
+
+    if (!r) {
+      onSuccess()
+    }
   }
 
   return (

@@ -484,3 +484,1069 @@ form input:focus{outline:2px solid var(--pri);border-color:transparent}
 .dashboard-page .dash-sec{min-height:calc(100vh - 68px)}
 .not-found{min-height:60vh;padding-top:90px;padding-bottom:90px}
 .not-found h2{margin-bottom:24px}
+
+
+/* ==========================================
+   PERSON A - MEDICATION MANAGEMENT FEATURES
+   ========================================== */
+
+.person-a-section {
+  width: min(1120px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 42px 0;
+  color: var(--ink);
+}
+
+.person-a-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+}
+
+.person-a-heading h2 {
+  font-family: var(--serif);
+  font-size: clamp(25px, 3vw, 34px);
+  margin: 6px 0;
+}
+
+.person-a-heading p {
+  color: var(--ink2);
+  font-size: 14px;
+}
+
+.person-a-heading .eyebrow {
+  color: var(--pri);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.person-a-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  padding: 22px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow);
+}
+
+.person-a-card h3 {
+  font-size: 17px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.person-a-card h3 svg {
+  color: var(--pri);
+  flex-shrink: 0;
+}
+
+.person-a-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+  flex-wrap: wrap;
+}
+
+.person-a-card-heading h3 {
+  margin: 0;
+}
+
+.person-a-card-heading .count {
+  background: var(--mint);
+  color: var(--pri);
+  padding: 5px 11px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.person-a-message {
+  color: var(--green);
+  background: var(--green-bg);
+  border: 1px solid var(--green-line);
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  margin: 12px 0;
+}
+
+.person-a-note {
+  color: var(--ink2);
+  font-size: 12px;
+  line-height: 1.7;
+  margin-top: 12px;
+}
+
+.empty {
+  color: var(--ink2);
+  font-size: 14px;
+  padding: 16px 0;
+  text-align: center;
+}
+
+/* Buttons and form controls */
+
+.person-a-section button,
+.person-a-section input,
+.person-a-section select {
+  font: inherit;
+}
+
+.person-a-section .btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  border-radius: 10px;
+  padding: 10px 15px;
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 13px;
+  transition: .2s;
+}
+
+.person-a-section .btn.sm {
+  padding: 8px 11px;
+  font-size: 12px;
+}
+
+.person-a-section .btn.primary {
+  color: white;
+  background: var(--pri);
+  border: 1px solid var(--pri);
+}
+
+.person-a-section .btn.primary:hover {
+  filter: brightness(.9);
+  transform: translateY(-1px);
+}
+
+.person-a-section .btn.ghost {
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.person-a-section .btn.ghost:hover {
+  border-color: var(--pri);
+  color: var(--pri);
+}
+
+.person-a-section .icon-btn {
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 9px;
+  width: 34px;
+  height: 34px;
+  cursor: pointer;
+}
+
+.person-a-section form label,
+.person-a-section .date-filter,
+.person-a-section .report-toolbar label {
+  display: block;
+  color: var(--ink2);
+  font-size: 13px;
+  font-weight: 650;
+  margin-bottom: 15px;
+}
+
+.person-a-section form input:not([type="checkbox"]),
+.person-a-section form select,
+.person-a-section .date-filter input,
+.person-a-section .report-toolbar select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  outline-color: var(--pri);
+  min-height: 42px;
+}
+
+.person-a-section input[type="checkbox"] {
+  accent-color: var(--pri);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+/* Medication manager */
+
+.medicine-list,
+.dose-history-list {
+  display: grid;
+  gap: 11px;
+}
+
+.medicine-item,
+.dose-history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--bg);
+}
+
+.medicine-info h4,
+.dose-history-item h4 {
+  font-size: 15px;
+  margin-bottom: 5px;
+}
+
+.medicine-info p,
+.dose-history-item p {
+  color: var(--ink2);
+  font-size: 13px;
+  margin-bottom: 5px;
+}
+
+.medicine-info small {
+  display: block;
+  color: var(--ink2);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.medicine-status {
+  display: inline-flex;
+  padding: 4px 9px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 750;
+  margin-top: 7px;
+  background: var(--sky);
+  color: var(--ink);
+}
+
+.medicine-status.active,
+.medicine-status.taken {
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.medicine-status.paused,
+.medicine-status.missed {
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
+.medicine-status.pending {
+  background: var(--sky);
+  color: var(--ink);
+}
+
+.medicine-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.medicine-form-card form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 18px;
+}
+
+.medicine-days {
+  margin-bottom: 15px;
+}
+
+.medicine-days > span {
+  display: block;
+  font-size: 13px;
+  color: var(--ink2);
+  font-weight: 650;
+  margin-bottom: 9px;
+}
+
+.medicine-days > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.medicine-days label,
+.caregiver-sharing label,
+.caregiver-access-toggle {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px !important;
+  margin: 0 !important;
+}
+
+/* Dose history */
+
+.person-a-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+  margin-bottom: 16px;
+}
+
+.person-a-stats .person-a-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 7px 11px;
+  margin: 0;
+  padding: 17px;
+}
+
+.person-a-stats .person-a-card svg {
+  color: var(--pri);
+  grid-row: span 2;
+}
+
+.person-a-stats strong {
+  font-size: 25px;
+  line-height: 1.1;
+}
+
+.person-a-stats span {
+  font-size: 11px;
+  color: var(--ink2);
+}
+
+.date-filter {
+  max-width: 250px;
+}
+
+.dose-history-item {
+  align-items: center;
+}
+
+/* Caregiver manager */
+
+.caregiver-profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 15px 0 20px;
+}
+
+.caregiver-avatar {
+  width: 49px;
+  height: 49px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--mint);
+  color: var(--pri);
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.caregiver-profile h4 {
+  font-size: 16px;
+}
+
+.caregiver-profile p,
+.caregiver-profile small {
+  color: var(--ink2);
+  font-size: 12px;
+}
+
+.caregiver-settings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.caregiver-settings > div {
+  display: grid;
+  gap: 7px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 13px;
+  border-radius: 11px;
+}
+
+.caregiver-settings svg {
+  color: var(--pri);
+}
+
+.caregiver-settings span {
+  color: var(--ink2);
+  font-size: 12px;
+}
+
+.caregiver-settings strong {
+  font-size: 13px;
+}
+
+.caregiver-form-card form {
+  max-width: 650px;
+}
+
+.caregiver-sharing {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.caregiver-sharing h4 {
+  font-size: 14px;
+}
+
+.caregiver-access-toggle {
+  display: flex !important;
+  margin-bottom: 18px !important;
+}
+
+/* Patient reports */
+
+.report-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.report-toolbar label {
+  min-width: 180px;
+  margin: 0;
+}
+
+.report-toolbar > div {
+  display: grid;
+  gap: 5px;
+  text-align: right;
+}
+
+.report-toolbar > div span {
+  color: var(--ink2);
+  font-size: 12px;
+}
+
+.report-progress {
+  width: 100%;
+  height: 10px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  margin: 13px 0;
+}
+
+.report-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2DD4BF, #0F766E);
+  transition: width .3s ease;
+}
+
+.person-a-card > p {
+  color: var(--ink2);
+  font-size: 13px;
+}
+
+.report-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+
+.report-table th,
+.report-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.report-table th {
+  color: var(--ink2);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+
+/* Workflow guide */
+
+.workflow-progress-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.workflow-progress-heading span {
+  color: var(--pri);
+  font-weight: 700;
+}
+
+.workflow-list {
+  display: grid;
+  gap: 11px;
+}
+
+.workflow-step {
+  padding: 0;
+  overflow: hidden;
+  margin: 0;
+}
+
+.workflow-step-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 17px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.workflow-step-number,
+.workflow-step-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--mint);
+  color: var(--pri);
+  font-weight: 800;
+}
+
+.workflow-step-title {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+}
+
+.workflow-step-title strong {
+  font-size: 14px;
+}
+
+.workflow-step-title small {
+  color: var(--ink2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.workflow-step-header > svg {
+  color: var(--ink2);
+  transition: transform .2s;
+}
+
+.workflow-step-header > svg.rotate {
+  transform: rotate(180deg);
+}
+
+.workflow-step-details {
+  padding: 0 18px 18px 66px;
+}
+
+.workflow-step-details p {
+  color: var(--ink2);
+  font-size: 13px;
+  line-height: 1.7;
+  margin-bottom: 12px;
+}
+
+.workflow-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--pri);
+}
+
+.workflow-summary {
+  margin-top: 17px;
+  background: var(--mint);
+  border-color: var(--green-line);
+}
+
+.workflow-summary p {
+  line-height: 1.8;
+  font-weight: 600;
+}
+
+/* Prototype information */
+
+.prototype-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.prototype-info-grid .person-a-card {
+  margin: 0;
+}
+
+.prototype-info-grid .person-a-card > svg {
+  color: var(--pri);
+  margin-bottom: 12px;
+}
+
+.prototype-info-grid p,
+.prototype-assumptions li,
+.prototype-limitations li {
+  color: var(--ink2);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.prototype-info-grid ul,
+.prototype-assumptions ul,
+.prototype-limitations ul {
+  padding-left: 20px;
+  display: grid;
+  gap: 7px;
+}
+
+.prototype-assumptions {
+  margin-top: 16px;
+}
+
+.prototype-limitations {
+  background: var(--amber-bg);
+  border-color: var(--amber-line);
+}
+
+.prototype-safety-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  background: var(--mint);
+  border: 1px solid var(--green-line);
+  border-radius: 16px;
+  padding: 19px;
+  margin-top: 16px;
+}
+
+.prototype-safety-notice > svg {
+  color: var(--pri);
+  flex-shrink: 0;
+}
+
+.prototype-safety-notice h3 {
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+
+.prototype-safety-notice p {
+  color: var(--ink2);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+/* Responsive layout */
+
+@media (max-width: 760px) {
+  .person-a-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .caregiver-settings {
+    grid-template-columns: 1fr;
+  }
+
+  .medicine-form-card form {
+    grid-template-columns: 1fr;
+  }
+
+  .prototype-info-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .medicine-item,
+  .dose-history-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .medicine-actions {
+    width: 100%;
+  }
+
+  .workflow-step-details {
+    padding-left: 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .person-a-section {
+    width: calc(100% - 28px);
+  }
+
+  .person-a-card {
+    padding: 15px;
+  }
+
+  .person-a-heading .btn {
+    width: 100%;
+  }
+
+  .person-a-stats .person-a-card {
+    padding: 12px;
+  }
+
+  .person-a-stats strong {
+    font-size: 21px;
+  }
+
+  .workflow-step-header {
+    gap: 8px;
+    padding: 13px;
+  }
+
+  .workflow-step-title small {
+    font-size: 11px;
+  }
+}
+
+/* Print report */
+
+@media print {
+  .navbar,
+  .foot,
+  .person-a-heading button,
+  .person-a-section .medicine-actions,
+  .person-a-section .person-a-note {
+    display: none !important;
+  }
+
+  .person-a-section {
+    width: 100%;
+    padding: 15px 0;
+    break-inside: avoid;
+  }
+
+  .person-a-card {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  body {
+    background: white !important;
+    color: black !important;
+  }
+}
+
+
+
+/* ==========================================
+   MEDISAFE - LOGGED-IN APPLICATION NAVBAR
+   ========================================== */
+
+.app-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  width: 100%;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.04);
+}
+
+.app-navbar-inner {
+  width: min(1400px, calc(100% - 40px));
+  min-height: 76px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+/* Brand */
+
+.app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.app-brand > span:last-child > span {
+  color: var(--pri);
+}
+
+.app-brand-icon {
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  border-radius: 12px;
+  background: var(--mint);
+  color: var(--pri);
+}
+
+/* Desktop navigation */
+
+.app-nav-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 1;
+}
+
+.app-nav-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink2);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease;
+}
+
+.app-nav-link:hover {
+  color: var(--pri);
+  background: var(--bg);
+}
+
+.app-nav-link.active {
+  color: var(--pri);
+  background: var(--mint);
+}
+
+.app-nav-link svg {
+  flex-shrink: 0;
+}
+
+/* More dropdown */
+
+.app-more-wrapper {
+  position: relative;
+}
+
+.app-more-button {
+  font-family: inherit;
+}
+
+.app-chevron-open {
+  transform: rotate(180deg);
+}
+
+.app-more-button svg:last-child {
+  transition: transform .2s ease;
+}
+
+.app-more-dropdown {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: 205px;
+  padding: 7px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .12);
+  animation: app-dropdown-in .18s ease;
+}
+
+.app-more-dropdown .app-nav-link {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 12px;
+}
+
+@keyframes app-dropdown-in {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Right-side actions */
+
+.app-navbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-theme-button {
+  width: 39px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+  transition: .2s;
+}
+
+.app-theme-button:hover {
+  color: var(--pri);
+  border-color: var(--pri);
+}
+
+.app-logout-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: .2s;
+}
+
+.app-logout-button:hover {
+  color: #DC2626;
+  border-color: #DC2626;
+}
+
+.app-mobile-menu-button,
+.app-mobile-menu {
+  display: none;
+}
+
+/* Mobile responsive navbar */
+
+@media (max-width: 1050px) {
+  .app-navbar-inner {
+    width: calc(100% - 28px);
+    gap: 10px;
+  }
+
+  .app-nav-link {
+    padding: 9px 8px;
+    font-size: 11px;
+    gap: 5px;
+  }
+
+  .app-brand {
+    font-size: 19px;
+  }
+}
+
+@media (max-width: 850px) {
+  .app-navbar-inner {
+    min-height: 68px;
+  }
+
+  .app-nav-links {
+    display: none;
+  }
+
+  .app-navbar-actions {
+    margin-left: auto;
+  }
+
+  .app-logout-button {
+    display: none;
+  }
+
+  .app-mobile-menu-button {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .app-mobile-menu {
+    display: grid;
+    gap: 5px;
+    padding: 12px 20px 18px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  .app-mobile-menu .app-nav-link {
+    justify-content: flex-start;
+    width: 100%;
+    padding: 13px;
+    font-size: 13px;
+  }
+
+  .app-mobile-logout {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 13px;
+    margin-top: 5px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+}
+
+/* Small screens */
+
+@media (max-width: 420px) {
+  .app-brand {
+    font-size: 18px;
+  }
+
+  .app-brand-icon {
+    width: 35px;
+    height: 35px;
+  }
+
+  .app-navbar-actions {
+    gap: 7px;
+  }
+}
