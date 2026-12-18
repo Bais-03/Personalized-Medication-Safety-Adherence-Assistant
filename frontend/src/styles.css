@@ -1839,3 +1839,7 @@ form input:focus{outline:2px solid var(--pri);border-color:transparent}
     grid-template-columns: 1fr;
   }
 }
+
+.medicine-form-card {
+  scroll-margin-top: 100px;
+}

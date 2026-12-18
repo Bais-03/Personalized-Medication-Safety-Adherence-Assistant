@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { Plus, Pencil, Trash2, Pause, Play, X, Save, Pill } from 'lucide-react'
 import { CATALOG } from '../data/catalog.js'
 import { DEFAULT_PATIENT_ID } from '../data/demoPatients.js'
@@ -21,6 +21,21 @@ export default function MedicationManager({ patientId = DEFAULT_PATIENT_ID }) {
   const [editingId, setEditingId] = useState(null)
   const [showForm, setShowForm] = useState(false)
   const [message, setMessage] = useState('')
+
+  const formRef = useRef(null)
+
+  useEffect(() => {
+  if (showForm) {
+    const timer = setTimeout(() => {
+      formRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      })
+    }, 100)
+
+    return () => clearTimeout(timer)
+  }
+}, [showForm])
 
   useEffect(() => {
     setPatients(loadPatients())
@@ -229,7 +244,10 @@ export default function MedicationManager({ patientId = DEFAULT_PATIENT_ID }) {
       {message && <p className="person-a-message" role="status">{message}</p>}
 
       {showForm && (
-        <div className="person-a-card medicine-form-card">
+        <div
+          className="person-a-card medicine-form-card"
+          ref={formRef}
+        >
           <div className="person-a-card-heading">
             <h3>{editingId ? 'Edit medicine' : 'Add a new medicine'}</h3>
             <button
