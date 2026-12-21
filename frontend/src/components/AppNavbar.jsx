@@ -15,15 +15,23 @@ import {
   LogOut,
   Sun,
   Moon,
-  ShieldCheck
+  ShieldCheck,
+  AlertTriangle,
+  Bell,
+  Settings,
+  Calendar,
+  Mail,
 } from 'lucide-react'
+import { useAuth } from '../context/AuthContext.jsx'
 
 export default function AppNavbar({ theme, toggleTheme, onLogout }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const isCaregiver = user?.role === 'caregiver'
 
-  const mainLinks = [
+  const patientMainLinks = [
     {
       label: 'Overview',
       path: '/dashboard',
@@ -52,7 +60,64 @@ export default function AppNavbar({ theme, toggleTheme, onLogout }) {
     }
   ]
 
-  const moreLinks = [
+  const caregiverMainLinks = [
+    {
+      label: 'Dashboard',
+      path: '/dashboard',
+      icon: LayoutDashboard,
+      end: true
+    },
+    {
+      label: 'Connected Patients',
+      path: '/dashboard/caregiver/patients',
+      icon: Users
+    },
+    {
+      label: 'Medication Schedule',
+      path: '/dashboard/caregiver/schedule',
+      icon: Calendar
+    },
+    {
+      label: 'Missed Doses',
+      path: '/dashboard/caregiver/missed-doses',
+      icon: History
+    },
+    {
+      label: 'Safety Alerts',
+      path: '/dashboard/caregiver/safety-alerts',
+      icon: AlertTriangle
+    },
+  ]
+
+  const caregiverMoreLinks = [
+    {
+      label: 'Invitations',
+      path: '/dashboard/caregiver/invitations',
+      icon: Mail
+    },
+    {
+      label: 'Adherence Reports',
+      path: '/dashboard/caregiver/reports',
+      icon: ChartColumn
+    },
+    {
+      label: 'Notifications',
+      path: '/dashboard/caregiver/notifications',
+      icon: Bell
+    },
+    {
+      label: 'Settings',
+      path: '/dashboard/caregiver/settings',
+      icon: Settings
+    },
+    {
+      label: 'About & Safety',
+      path: '/dashboard/about',
+      icon: Info
+    }
+  ]
+
+  const patientMoreLinks = [
     {
       label: 'Workflow Guide',
       path: '/dashboard/workflow',
@@ -64,6 +129,9 @@ export default function AppNavbar({ theme, toggleTheme, onLogout }) {
       icon: Info
     }
   ]
+
+  const mainLinks = isCaregiver ? caregiverMainLinks : patientMainLinks
+  const moreLinks = isCaregiver ? caregiverMoreLinks : patientMoreLinks
 
   const closeMenus = () => {
     setMobileOpen(false)

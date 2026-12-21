@@ -39,6 +39,47 @@ const notificationSchema = new mongoose.Schema(
       default: 'pending',
       index: true,
     },
+    dedupeKey: {
+      type: String,
+      trim: true,
+      default: undefined,
+    },
+    patientMedicationId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'PatientMedication',
+      default: null,
+    },
+    scheduledDate: {
+      type: String,
+      default: null,
+    },
+    scheduledTime: {
+      type: String,
+      default: null,
+    },
+    channel: {
+      type: String,
+      enum: ['in_app', 'email', 'sms'],
+      default: 'in_app',
+    },
+    deliveryAttempts: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    lastError: {
+      type: String,
+      default: null,
+      maxlength: 500,
+    },
+    deliveredAt: {
+      type: Date,
+      default: null,
+    },
+    readAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -53,6 +94,7 @@ const notificationSchema = new mongoose.Schema(
 
 notificationSchema.index({ recipientId: 1, deliveryStatus: 1, createdAt: -1 });
 notificationSchema.index({ patientId: 1, createdAt: -1 });
+notificationSchema.index({ dedupeKey: 1 }, { unique: true, sparse: true });
 
 export const Notification = mongoose.model('Notification', notificationSchema);
 export default Notification;

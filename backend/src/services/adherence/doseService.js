@@ -155,7 +155,7 @@ export const checkMissedDoses = async (patientId, { date, currentTime } = {}) =>
 };
 
 export const getAdherenceReport = async (patientId, rangeDays = 30) => {
-  const days = [7, 30, 90].includes(Number(rangeDays)) ? Number(rangeDays) : 30;
+  const days = [1, 7, 30, 90].includes(Number(rangeDays)) ? Number(rangeDays) : 30;
   const endDateStr = todayString();
   const endDateObj = new Date(`${endDateStr}T12:00:00`);
   const startDateObj = new Date(endDateObj);

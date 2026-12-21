@@ -83,10 +83,16 @@ export const requirePatientOwnership = async (req, res, next) => {
   }
 };
 
+const LEGACY_PERMISSION_MAP = {
+  shareMedications: 'viewMedicationList',
+  shareAdherence: 'viewAdherenceReports',
+  shareMissedDose: 'receiveMissedDoseNotifications',
+  shareSafetyAlerts: 'viewSafetyAlerts',
+};
+
 /**
- * Enforces that an authenticated CAREGIVER has accepted access and the specific
- * consent permission (e.g. 'shareMedications', 'shareAdherence', 'shareMissedDose', 'shareSafetyAlerts')
- * for the requested patientId.
+ * Enforces that an authenticated CAREGIVER has accepted access, an active relationship,
+ * and the specific consent permission for the requested patientId.
  */
 export const requireCaregiverPermission = (permissionKey) => async (req, res, next) => {
   try {
@@ -109,12 +115,18 @@ export const requireCaregiverPermission = (permissionKey) => async (req, res, ne
       invitationStatus: 'accepted',
     });
 
-    if (!caregiver) {
+    if (!caregiver || caregiver.active === false) {
       return deny(res, 'Access denied: no active caregiver consent for this patient');
     }
 
-    if (permissionKey && caregiver.permissions?.[permissionKey] !== true) {
-      return deny(res, `Access denied: patient has not granted ${permissionKey} permission`);
+    if (permissionKey) {
+      const canonicalKey = LEGACY_PERMISSION_MAP[permissionKey] || permissionKey;
+      const granted =
+        caregiver.permissions?.[canonicalKey] === true ||
+        caregiver.permissions?.[permissionKey] === true;
+      if (!granted) {
+        return deny(res, `Access denied: patient has not granted ${permissionKey} permission`);
+      }
     }
 
     req.caregiverAccess = caregiver;

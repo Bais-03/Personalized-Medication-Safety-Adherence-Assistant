@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import {
   Users,
   UserPlus,
@@ -6,18 +6,47 @@ import {
   Trash2,
   Bell,
   ShieldCheck,
+  AlertTriangle,
+  X,
 } from 'lucide-react'
 import { DEFAULT_PATIENT_ID } from '../data/demoPatients.js'
 import { loadPatients, savePatients } from '../utils/demoStorage.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import {
-  fetchCaregiverApi,
-  saveCaregiverApi,
-  toggleCaregiverApi,
-  deleteCaregiverApi,
-} from '../utils/apiClient.js'
+  fetchCaregiverInvitationsApi,
+  inviteCaregiverApi,
+  updateCaregiverPermissionsApi,
+  revokeCaregiverRelationshipApi,
+} from '../utils/caregiverApiClient.js'
 
-const EMPTY_CAREGIVER = {
+const PERMISSION_OPTIONS = [
+  { key: 'viewMedicationList', label: 'View medication list' },
+  { key: 'viewMedicationSchedule', label: 'View medication schedule' },
+  { key: 'viewDoseStatus', label: 'View dose status' },
+  { key: 'viewSafetyAlerts', label: 'View safety alerts' },
+  { key: 'viewAdherenceReports', label: 'View adherence reports' },
+  { key: 'receiveUpcomingDoseNotifications', label: 'Receive upcoming-dose notifications' },
+  { key: 'receiveMissedDoseNotifications', label: 'Receive missed-dose notifications' },
+]
+
+const DEFAULT_PERMISSIONS = {
+  viewMedicationList: true,
+  viewMedicationSchedule: true,
+  viewDoseStatus: true,
+  viewSafetyAlerts: false,
+  viewAdherenceReports: true,
+  receiveUpcomingDoseNotifications: true,
+  receiveMissedDoseNotifications: true,
+}
+
+const EMPTY_INVITE_FORM = {
+  email: '',
+  relationship: 'child',
+  notifyAfterMinutes: 30,
+  permissions: { ...DEFAULT_PERMISSIONS },
+}
+
+const EMPTY_DEMO_CAREGIVER = {
   name: '',
   relation: '',
   email: '',
@@ -27,164 +56,161 @@ const EMPTY_CAREGIVER = {
   shareMissedDose: true,
 }
 
+const STATUS_CLASS = {
+  accepted: 'active',
+  pending: 'pending',
+  rejected: 'missed',
+  revoked: 'paused',
+}
+
 export default function CaregiverManager({
   patientId = DEFAULT_PATIENT_ID,
 }) {
   const { user } = useAuth()
   const isAuthenticated = Boolean(user)
 
+  // Authenticated patient state (multi-caregiver)
+  const [relationships, setRelationships] = useState([])
+  const [inviteForm, setInviteForm] = useState(EMPTY_INVITE_FORM)
+  const [revokeTarget, setRevokeTarget] = useState(null)
+  const [savingId, setSavingId] = useState(null)
+
+  // Demo mode state
   const [patients, setPatients] = useState([])
-  const [authCaregiver, setAuthCaregiver] = useState(null)
+  const [demoForm, setDemoForm] = useState(EMPTY_DEMO_CAREGIVER)
+
   const [loading, setLoading] = useState(isAuthenticated)
-  const [form, setForm] = useState(EMPTY_CAREGIVER)
   const [message, setMessage] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
   const [showForm, setShowForm] = useState(false)
 
+  const loadAuthenticatedRelationships = useCallback(async () => {
+    if (!isAuthenticated) return
+    setLoading(true)
+    setErrorMsg('')
+    try {
+      const data = await fetchCaregiverInvitationsApi()
+      setRelationships(data?.invitations || [])
+    } catch (err) {
+      setErrorMsg(err.message || 'Could not load caregiver relationships.')
+    } finally {
+      setLoading(false)
+    }
+  }, [isAuthenticated])
+
   useEffect(() => {
-    let active = true
     if (isAuthenticated) {
-      setLoading(true)
-      fetchCaregiverApi()
-        .then((data) => {
-          if (!active) return
-          const cg = data?.caregiver || null
-          setAuthCaregiver(cg)
-          setForm(cg ? { ...EMPTY_CAREGIVER, ...cg } : EMPTY_CAREGIVER)
-        })
-        .catch((err) => {
-          if (active) setMessage(err.message || 'Could not load caregiver details.')
-        })
-        .finally(() => {
-          if (active) setLoading(false)
-        })
+      loadAuthenticatedRelationships()
     } else {
       const data = loadPatients()
       setPatients(data)
       const patient = data.find((item) => item.id === patientId)
       if (patient?.caregiver) {
-        setForm({ ...EMPTY_CAREGIVER, ...patient.caregiver })
+        setDemoForm({ ...EMPTY_DEMO_CAREGIVER, ...patient.caregiver })
       }
       setLoading(false)
     }
-    return () => {
-      active = false
-    }
-  }, [isAuthenticated, user?.id, patientId])
+  }, [isAuthenticated, user?.id, patientId, loadAuthenticatedRelationships])
 
+  const sendInvite = async (event) => {
+    event.preventDefault()
+    setMessage('')
+    setErrorMsg('')
+
+    const email = inviteForm.email.trim().toLowerCase()
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+      setErrorMsg('Please enter a valid caregiver email address.')
+      return
+    }
+
+    try {
+      const res = await inviteCaregiverApi({
+        email,
+        relationship: inviteForm.relationship,
+        notifyAfterMinutes: Number(inviteForm.notifyAfterMinutes),
+        permissions: inviteForm.permissions,
+      })
+      setRelationships((prev) => [res.relationship, ...prev])
+      setInviteForm(EMPTY_INVITE_FORM)
+      setShowForm(false)
+      setMessage('Caregiver invitation sent. Access remains pending until accepted.')
+    } catch (err) {
+      setErrorMsg(err.message || 'Could not send caregiver invitation.')
+    }
+  }
+
+  const togglePermission = async (rel, permKey) => {
+    setMessage('')
+    setErrorMsg('')
+    const currentValue = Boolean(rel.permissions?.[permKey])
+    const nextValue = !currentValue
+    setSavingId(rel.id)
+
+    try {
+      const res = await updateCaregiverPermissionsApi(rel.id, {
+        permissions: { [permKey]: nextValue },
+      })
+      setRelationships((prev) =>
+        prev.map((item) => (item.id === rel.id ? res.relationship : item))
+      )
+      setMessage('Caregiver permissions updated.')
+    } catch (err) {
+      setErrorMsg(err.message || 'Could not update permission.')
+    } finally {
+      setSavingId(null)
+    }
+  }
+
+  const confirmRevoke = async () => {
+    if (!revokeTarget) return
+    setMessage('')
+    setErrorMsg('')
+    setSavingId(revokeTarget.id)
+
+    try {
+      const res = await revokeCaregiverRelationshipApi(revokeTarget.id)
+      setRelationships((prev) =>
+        prev.map((item) => (item.id === revokeTarget.id ? res.relationship : item))
+      )
+      setMessage(`Access revoked for ${revokeTarget.name || revokeTarget.email}.`)
+      setRevokeTarget(null)
+    } catch (err) {
+      setErrorMsg(err.message || 'Could not revoke caregiver access.')
+    } finally {
+      setSavingId(null)
+    }
+  }
+
+  // Demo mode handlers
   const demoPatient = patients.find((item) => item.id === patientId)
-  const caregiver = isAuthenticated ? authCaregiver : demoPatient?.caregiver
+  const demoCaregiver = demoPatient?.caregiver
 
   const persistDemoCaregiver = (caregiverData) => {
     const updatedPatients = patients.map((item) =>
-      item.id === patientId
-        ? { ...item, caregiver: caregiverData }
-        : item
+      item.id === patientId ? { ...item, caregiver: caregiverData } : item
     )
-
     savePatients(updatedPatients)
     setPatients(updatedPatients)
   }
 
-  const updateField = (field, value) => {
-    setForm((current) => ({
-      ...current,
-      [field]: value,
-    }))
-  }
-
-  const saveCaregiver = async (event) => {
+  const saveDemoCaregiver = (event) => {
     event.preventDefault()
-
-    if (!form.name.trim() || !form.email.trim() || !form.relation.trim()) {
+    if (!demoForm.name.trim() || !demoForm.email.trim() || !demoForm.relation.trim()) {
       setMessage('Please complete the name, email, and relationship fields.')
       return
     }
-
-    const emailValid = /^\S+@\S+\.\S+$/.test(form.email.trim())
-
-    if (!emailValid) {
+    if (!/^\S+@\S+\.\S+$/.test(demoForm.email.trim())) {
       setMessage('Please enter a valid email address.')
       return
     }
-
-    const caregiverData = {
-      ...form,
-      name: form.name.trim(),
-      email: form.email.trim(),
-      relation: form.relation.trim(),
-    }
-
-    if (isAuthenticated) {
-      try {
-        const res = await saveCaregiverApi(caregiverData)
-        setAuthCaregiver(res.caregiver)
-        setForm({ ...EMPTY_CAREGIVER, ...res.caregiver })
-        setShowForm(false)
-        setMessage('Caregiver saved successfully.')
-      } catch (err) {
-        setMessage(err.message || 'Could not save caregiver.')
-      }
-      return
-    }
-
-    persistDemoCaregiver(caregiverData)
+    persistDemoCaregiver({
+      ...demoForm,
+      name: demoForm.name.trim(),
+      email: demoForm.email.trim(),
+      relation: demoForm.relation.trim(),
+    })
     setShowForm(false)
     setMessage('Caregiver saved. Demo invitation recorded successfully.')
-  }
-
-  const toggleAccess = async () => {
-    if (!caregiver) return
-
-    if (isAuthenticated) {
-      try {
-        const res = await toggleCaregiverApi()
-        setAuthCaregiver(res.caregiver)
-        setForm({ ...EMPTY_CAREGIVER, ...res.caregiver })
-        setMessage(
-          res.caregiver.enabled
-            ? 'Caregiver access enabled.'
-            : 'Caregiver access paused.'
-        )
-      } catch (err) {
-        setMessage(err.message || 'Could not update caregiver access.')
-      }
-      return
-    }
-
-    const updated = {
-      ...caregiver,
-      enabled: !caregiver.enabled,
-    }
-
-    persistDemoCaregiver(updated)
-    setForm({ ...EMPTY_CAREGIVER, ...updated })
-    setMessage(
-      updated.enabled
-        ? 'Caregiver access enabled.'
-        : 'Caregiver access paused.'
-    )
-  }
-
-  const removeCaregiver = async () => {
-    if (!caregiver) return
-
-    if (isAuthenticated) {
-      try {
-        await deleteCaregiverApi()
-        setAuthCaregiver(null)
-        setForm(EMPTY_CAREGIVER)
-        setShowForm(false)
-        setMessage('Caregiver removed.')
-      } catch (err) {
-        setMessage(err.message || 'Could not remove caregiver.')
-      }
-      return
-    }
-
-    persistDemoCaregiver(null)
-    setForm(EMPTY_CAREGIVER)
-    setShowForm(false)
-    setMessage('Caregiver removed from this demo patient.')
   }
 
   if (loading || (!isAuthenticated && !demoPatient)) {
@@ -195,6 +221,226 @@ export default function CaregiverManager({
     )
   }
 
+  // Authenticated Patient UI
+  if (isAuthenticated) {
+    return (
+      <section className="person-a-section" id="caregiver-manager">
+        <div className="person-a-heading">
+          <div>
+            <span className="eyebrow">Care Circle · Access control</span>
+            <h2>Manage Caregivers</h2>
+            <p>Invite caregivers by their registered email and control exactly what they can view.</p>
+          </div>
+
+          <button
+            className="btn primary sm"
+            onClick={() => {
+              setShowForm((s) => !s)
+              setMessage('')
+              setErrorMsg('')
+            }}
+          >
+            <UserPlus size={16} /> Invite caregiver
+          </button>
+        </div>
+
+        {message && (
+          <p className="person-a-message" role="status">
+            {message}
+          </p>
+        )}
+        {errorMsg && (
+          <div className="alert crit" role="alert">
+            <AlertTriangle size={18} />
+            <div><b>Error</b><p>{errorMsg}</p></div>
+          </div>
+        )}
+
+        {showForm && (
+          <div className="person-a-card caregiver-form-card">
+            <div className="person-a-card-heading">
+              <h3>Invite a registered caregiver</h3>
+              <button
+                className="icon-btn"
+                onClick={() => setShowForm(false)}
+                aria-label="Close form"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={sendInvite}>
+              <label>
+                Caregiver registered email
+                <input
+                  type="email"
+                  value={inviteForm.email}
+                  onChange={(e) => setInviteForm((f) => ({ ...f, email: e.target.value }))}
+                  placeholder="caregiver@example.com"
+                  required
+                />
+              </label>
+
+              <label>
+                Relationship
+                <select
+                  value={inviteForm.relationship}
+                  onChange={(e) => setInviteForm((f) => ({ ...f, relationship: e.target.value }))}
+                >
+                  <option value="parent">Parent</option>
+                  <option value="child">Child</option>
+                  <option value="spouse">Spouse</option>
+                  <option value="relative">Relative</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+
+              <label>
+                Notify caregiver after missed dose
+                <select
+                  value={inviteForm.notifyAfterMinutes}
+                  onChange={(e) =>
+                    setInviteForm((f) => ({ ...f, notifyAfterMinutes: Number(e.target.value) }))
+                  }
+                >
+                  <option value={5}>5 minutes</option>
+                  <option value={15}>15 minutes</option>
+                  <option value={30}>30 minutes</option>
+                  <option value={60}>60 minutes</option>
+                  <option value={120}>120 minutes</option>
+                </select>
+              </label>
+
+              <div className="caregiver-sharing">
+                <h4>Initial sharing permissions</h4>
+                {PERMISSION_OPTIONS.map((opt) => (
+                  <label key={opt.key}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(inviteForm.permissions[opt.key])}
+                      onChange={(e) =>
+                        setInviteForm((f) => ({
+                          ...f,
+                          permissions: { ...f.permissions, [opt.key]: e.target.checked },
+                        }))
+                      }
+                    />
+                    {opt.label}
+                  </label>
+                ))}
+              </div>
+
+              <button className="btn primary sm" type="submit">
+                <Save size={15} /> Send invitation
+              </button>
+            </form>
+          </div>
+        )}
+
+        <div className="person-a-card">
+          <div className="person-a-card-heading">
+            <h3><Users size={18} /> Caregiver invitations &amp; relationships</h3>
+            <span className="count">{relationships.length}</span>
+          </div>
+
+          {relationships.length === 0 ? (
+            <p className="empty">No caregivers invited yet. Click &ldquo;Invite caregiver&rdquo; to add one.</p>
+          ) : (
+            <div className="medicine-list">
+              {relationships.map((rel) => {
+                const canManage = rel.invitationStatus === 'pending' || rel.invitationStatus === 'accepted'
+                return (
+                  <article className="person-a-card" key={rel.id} style={{ marginBottom: 14 }}>
+                    <div className="person-a-card-heading">
+                      <div className="caregiver-profile">
+                        <div className="caregiver-avatar">
+                          {(rel.name || rel.email).charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <h4>{rel.name || rel.email}</h4>
+                          <p>{rel.relationship} · {rel.email}</p>
+                        </div>
+                      </div>
+                      <span className={`medicine-status ${STATUS_CLASS[rel.invitationStatus] || 'pending'}`}>
+                        {rel.invitationStatus}
+                      </span>
+                    </div>
+
+                    {canManage && (
+                      <>
+                        <div className="caregiver-sharing" style={{ marginTop: 12 }}>
+                          <h4>Permissions</h4>
+                          {PERMISSION_OPTIONS.map((opt) => (
+                            <label key={opt.key}>
+                              <input
+                                type="checkbox"
+                                checked={Boolean(rel.permissions?.[opt.key])}
+                                disabled={savingId === rel.id}
+                                onChange={() => togglePermission(rel, opt.key)}
+                              />
+                              {opt.label}
+                            </label>
+                          ))}
+                        </div>
+
+                        <div className="medicine-actions" style={{ marginTop: 12 }}>
+                          <button
+                            className="btn ghost sm"
+                            disabled={savingId === rel.id}
+                            onClick={() => setRevokeTarget(rel)}
+                          >
+                            <Trash2 size={14} /> Revoke access
+                          </button>
+                        </div>
+                      </>
+                    )}
+
+                    {rel.invitationStatus === 'revoked' && (
+                      <small className="muted-p">
+                        Access was revoked{rel.revokedAt ? ` on ${new Date(rel.revokedAt).toLocaleDateString()}` : ''}. This caregiver can no longer view your information.
+                      </small>
+                    )}
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
+        {revokeTarget && (
+          <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && setRevokeTarget(null)}>
+            <div className="modal" role="dialog" aria-modal="true" aria-labelledby="revoke-title" style={{ maxWidth: 480 }}>
+              <div className="modal-main" style={{ width: '100%' }}>
+                <button className="icon-btn x" onClick={() => setRevokeTarget(null)} aria-label="Close">
+                  <X size={18} />
+                </button>
+                <h2 id="revoke-title">Revoke caregiver access?</h2>
+                <p style={{ margin: '12px 0' }}>
+                  Revoking access for <strong>{revokeTarget.name || revokeTarget.email}</strong> immediately
+                  ends this relationship and removes all future access to your medications,
+                  adherence reports, dose history, and safety alerts.
+                </p>
+                <div className="medicine-actions">
+                  <button
+                    className="btn primary sm"
+                    onClick={confirmRevoke}
+                    disabled={savingId === revokeTarget.id}
+                  >
+                    Confirm revoke
+                  </button>
+                  <button className="btn ghost sm" onClick={() => setRevokeTarget(null)}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+    )
+  }
+
+  // Unauthenticated Demo UI (preserved)
   return (
     <section className="person-a-section" id="caregiver-manager">
       <div className="person-a-heading">
@@ -207,41 +453,41 @@ export default function CaregiverManager({
         <button
           className="btn primary sm"
           onClick={() => {
-            setForm(caregiver
-              ? { ...EMPTY_CAREGIVER, ...caregiver }
-              : EMPTY_CAREGIVER
+            setDemoForm(demoCaregiver
+              ? { ...EMPTY_DEMO_CAREGIVER, ...demoCaregiver }
+              : EMPTY_DEMO_CAREGIVER
             )
             setShowForm(true)
             setMessage('')
           }}
         >
           <UserPlus size={16} />
-          {caregiver ? 'Edit caregiver' : 'Add caregiver'}
+          {demoCaregiver ? 'Edit caregiver' : 'Add caregiver'}
         </button>
       </div>
 
       <div className="person-a-card">
         <div className="person-a-card-heading">
           <h3><Users size={18} /> Caregiver details</h3>
-          {caregiver && (
-            <span className={`medicine-status ${caregiver.enabled ? 'active' : 'paused'}`}>
-              {caregiver.enabled ? 'Access enabled' : 'Access paused'}
+          {demoCaregiver && (
+            <span className={`medicine-status ${demoCaregiver.enabled ? 'active' : 'paused'}`}>
+              {demoCaregiver.enabled ? 'Access enabled' : 'Access paused'}
             </span>
           )}
         </div>
 
-        {!caregiver ? (
+        {!demoCaregiver ? (
           <p className="empty">No caregiver has been added yet.</p>
         ) : (
           <>
             <div className="caregiver-profile">
               <div className="caregiver-avatar">
-                {caregiver.name.charAt(0).toUpperCase()}
+                {demoCaregiver.name.charAt(0).toUpperCase()}
               </div>
               <div>
-                <h4>{caregiver.name}</h4>
-                <p>{caregiver.relation}</p>
-                <small>{caregiver.email}</small>
+                <h4>{demoCaregiver.name}</h4>
+                <p>{demoCaregiver.relation}</p>
+                <small>{demoCaregiver.email}</small>
               </div>
             </div>
 
@@ -249,28 +495,42 @@ export default function CaregiverManager({
               <div>
                 <Bell size={17} />
                 <span>Notify after a missed dose</span>
-                <strong>{caregiver.notifyAfterMinutes} minutes</strong>
+                <strong>{demoCaregiver.notifyAfterMinutes} minutes</strong>
               </div>
 
               <div>
                 <ShieldCheck size={17} />
                 <span>Adherence updates</span>
-                <strong>{caregiver.shareAdherence ? 'Shared' : 'Not shared'}</strong>
+                <strong>{demoCaregiver.shareAdherence ? 'Shared' : 'Not shared'}</strong>
               </div>
 
               <div>
                 <Bell size={17} />
                 <span>Missed-dose updates</span>
-                <strong>{caregiver.shareMissedDose ? 'Shared' : 'Not shared'}</strong>
+                <strong>{demoCaregiver.shareMissedDose ? 'Shared' : 'Not shared'}</strong>
               </div>
             </div>
 
             <div className="medicine-actions">
-              <button className="btn ghost sm" onClick={toggleAccess}>
-                {caregiver.enabled ? 'Pause access' : 'Enable access'}
+              <button
+                className="btn ghost sm"
+                onClick={() => {
+                  const updated = { ...demoCaregiver, enabled: !demoCaregiver.enabled }
+                  persistDemoCaregiver(updated)
+                  setDemoForm({ ...EMPTY_DEMO_CAREGIVER, ...updated })
+                }}
+              >
+                {demoCaregiver.enabled ? 'Pause access' : 'Enable access'}
               </button>
 
-              <button className="btn ghost sm" onClick={removeCaregiver}>
+              <button
+                className="btn ghost sm"
+                onClick={() => {
+                  persistDemoCaregiver(null)
+                  setDemoForm(EMPTY_DEMO_CAREGIVER)
+                  setShowForm(false)
+                }}
+              >
                 <Trash2 size={14} /> Remove caregiver
               </button>
             </div>
@@ -281,7 +541,7 @@ export default function CaregiverManager({
       {showForm && (
         <div className="person-a-card caregiver-form-card">
           <div className="person-a-card-heading">
-            <h3>{caregiver ? 'Edit caregiver details' : 'Invite a caregiver'}</h3>
+            <h3>{demoCaregiver ? 'Edit caregiver details' : 'Invite a caregiver'}</h3>
             <button
               className="icon-btn"
               onClick={() => setShowForm(false)}
@@ -291,12 +551,12 @@ export default function CaregiverManager({
             </button>
           </div>
 
-          <form onSubmit={saveCaregiver}>
+          <form onSubmit={saveDemoCaregiver}>
             <label>
               Caregiver full name
               <input
-                value={form.name}
-                onChange={(e) => updateField('name', e.target.value)}
+                value={demoForm.name}
+                onChange={(e) => setDemoForm((c) => ({ ...c, name: e.target.value }))}
                 placeholder="Enter caregiver name"
                 required
               />
@@ -306,8 +566,8 @@ export default function CaregiverManager({
               Email address
               <input
                 type="email"
-                value={form.email}
-                onChange={(e) => updateField('email', e.target.value)}
+                value={demoForm.email}
+                onChange={(e) => setDemoForm((c) => ({ ...c, email: e.target.value }))}
                 placeholder="caregiver@example.com"
                 required
               />
@@ -316,67 +576,15 @@ export default function CaregiverManager({
             <label>
               Relationship with patient
               <input
-                value={form.relation}
-                onChange={(e) => updateField('relation', e.target.value)}
+                value={demoForm.relation}
+                onChange={(e) => setDemoForm((c) => ({ ...c, relation: e.target.value }))}
                 placeholder="e.g. Son, Daughter, Spouse"
                 required
               />
             </label>
 
-            <label>
-              Notify caregiver after
-              <select
-                value={form.notifyAfterMinutes}
-                onChange={(e) =>
-                  updateField('notifyAfterMinutes', Number(e.target.value))
-                }
-              >
-                <option value={5}>5 minutes</option>
-                <option value={15}>15 minutes</option>
-                <option value={30}>30 minutes</option>
-                <option value={60}>60 minutes</option>
-                <option value={120}>120 minutes</option>
-              </select>
-            </label>
-
-            <div className="caregiver-sharing">
-              <h4>Information sharing permissions</h4>
-
-              <label>
-                <input
-                  type="checkbox"
-                  checked={form.shareAdherence}
-                  onChange={(e) =>
-                    updateField('shareAdherence', e.target.checked)
-                  }
-                />
-                Share medication adherence updates
-              </label>
-
-              <label>
-                <input
-                  type="checkbox"
-                  checked={form.shareMissedDose}
-                  onChange={(e) =>
-                    updateField('shareMissedDose', e.target.checked)
-                  }
-                />
-                Share missed-dose updates
-              </label>
-            </div>
-
-            <label className="caregiver-access-toggle">
-              <input
-                type="checkbox"
-                checked={form.enabled}
-                onChange={(e) => updateField('enabled', e.target.checked)}
-              />
-              Enable caregiver access
-            </label>
-
             <button className="btn primary sm" type="submit">
-              <Save size={15} />
-              Save caregiver
+              <Save size={15} /> Save caregiver
             </button>
           </form>
         </div>
@@ -387,12 +595,6 @@ export default function CaregiverManager({
           {message}
         </p>
       )}
-
-      <p className="person-a-note">
-        {isAuthenticated
-          ? 'Caregiver preferences are saved to your MediSync account.'
-          : 'Demo only: caregiver invitations and notifications are simulated. No email or real notification is sent.'}
-      </p>
     </section>
   )
 }

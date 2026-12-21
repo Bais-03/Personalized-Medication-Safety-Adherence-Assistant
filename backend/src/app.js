@@ -13,6 +13,8 @@ import medicationRoutes from './routes/medicationRoutes.js';
 import doseRoutes from './routes/doseRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import caregiverRoutes from './routes/caregiverRoutes.js';
+import caregiverRelationshipRoutes from './routes/caregiverRelationshipRoutes.js';
+import caregiverPortalRoutes from './routes/caregiverPortalRoutes.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
@@ -52,6 +54,8 @@ app.use('/api/medications', medicationRoutes);
 app.use('/api/doses', doseRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/caregiver', caregiverRoutes);
+app.use('/api/caregivers', caregiverRelationshipRoutes);
+app.use('/api/caregiver-portal', caregiverPortalRoutes);
 
 // 404 & centralized error handler
 app.use(notFound);

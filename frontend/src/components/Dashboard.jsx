@@ -1,4 +1,5 @@
 import { useMemo, useState, useRef, useEffect, useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Check, RotateCcw, Trash2, Search, Plus, ShieldCheck, ShieldAlert, AlertTriangle, Users, Bell,
   Pill, PackageOpen, Flame, Clock, X, Stethoscope, Info, RefreshCw,
@@ -611,7 +612,12 @@ export default function Dashboard() {
           </Card>
 
           {/* Care circle */}
-          <Card className="c-care" title="Care Circle" icon={Users}>
+          <Card
+            className="c-care"
+            title="Care Circle"
+            icon={Users}
+            right={<Link className="link-btn" to="/dashboard/caregivers">Manage</Link>}
+          >
             <div className="members">
               {isAuthenticated ? (
                 caregiver ? (

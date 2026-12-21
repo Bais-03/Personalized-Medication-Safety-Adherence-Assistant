@@ -37,6 +37,15 @@ import PatientReports from './components/PatientReports.jsx'
 import WorkflowGuide from './components/WorkflowGuide.jsx'
 import PrototypeInfo from './components/PrototypeInfo.jsx'
 
+import CaregiverOverview from './components/caregiver/CaregiverOverview.jsx'
+import CaregiverPatients from './components/caregiver/CaregiverPatients.jsx'
+import CaregiverSchedule from './components/caregiver/CaregiverSchedule.jsx'
+import CaregiverSafetyAlerts from './components/caregiver/CaregiverSafetyAlerts.jsx'
+import CaregiverReports from './components/caregiver/CaregiverReports.jsx'
+import CaregiverNotifications from './components/caregiver/CaregiverNotifications.jsx'
+import CaregiverSettings from './components/caregiver/CaregiverSettings.jsx'
+import CaregiverInvitations from './components/caregiver/CaregiverInvitations.jsx'
+
 
 // Logged-in application layout
 function DashboardLayout({ theme, toggleTheme, onUserLogout }) {
@@ -151,7 +160,16 @@ function AppLayout() {
             />
           }
         >
-          <Route index element={<Dashboard />} />
+          <Route
+            index
+            element={
+              currentUser?.role === 'caregiver' ? (
+                <CaregiverOverview />
+              ) : (
+                <Dashboard />
+              )
+            }
+          />
 
           <Route
             path="medications"
@@ -172,6 +190,17 @@ function AppLayout() {
             path="reports"
             element={<PatientReports />}
           />
+
+          {/* Caregiver portal routes */}
+          <Route path="caregiver/patients" element={<CaregiverPatients />} />
+          <Route path="caregiver/patients/:patientId" element={<CaregiverPatients />} />
+          <Route path="caregiver/schedule" element={<CaregiverSchedule mode="schedule" />} />
+          <Route path="caregiver/missed-doses" element={<CaregiverSchedule mode="missed" />} />
+          <Route path="caregiver/safety-alerts" element={<CaregiverSafetyAlerts />} />
+          <Route path="caregiver/reports" element={<CaregiverReports />} />
+          <Route path="caregiver/notifications" element={<CaregiverNotifications />} />
+          <Route path="caregiver/invitations" element={<CaregiverInvitations />} />
+          <Route path="caregiver/settings" element={<CaregiverSettings />} />
 
           <Route
             path="workflow"

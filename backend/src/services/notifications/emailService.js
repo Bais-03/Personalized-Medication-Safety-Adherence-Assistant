@@ -56,3 +56,18 @@ export const sendPasswordResetEmail = async ({ email, name, token }) => {
     html: `<p>Hello ${name},</p><p>A password reset was requested for your MediSync account. Click <a href="${resetUrl}">Reset Password</a>.</p><p>This link expires in 30 minutes.</p>`,
   });
 };
+
+/**
+ * Privacy-safe caregiver email alert.
+ * Never exposes medication names, dosages, conditions, or other PHI in the subject or body preview.
+ */
+export const sendCaregiverAlertEmail = async ({ email, caregiverName }) => {
+  const portalUrl = `${env.appUrl}/dashboard/caregiver/notifications`;
+  const greeting = caregiverName ? `Hello ${caregiverName},` : 'Hello,';
+  return sendEmail({
+    to: email,
+    subject: 'MediSync Care Circle Update',
+    text: `${greeting}\n\nYou have a new notification in your MediSync Care Circle.\nSign in securely to review the details:\n${portalUrl}\n\nFor privacy, medical details are not included in email notifications.`,
+    html: `<p>${greeting}</p><p>You have a new notification in your MediSync Care Circle.</p><p><a href="${portalUrl}">Sign in to MediSync</a> to review the details.</p><p><small>For privacy, medical details are not included in email notifications.</small></p>`,
+  });
+};

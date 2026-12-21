@@ -168,12 +168,14 @@ describe('Mongoose Models Validation & Security', () => {
         patientId: oid(),
         name: 'Neha Sharma',
         email: 'neha@example.com',
-        relationship: 'Daughter',
+        relationship: 'child',
       });
       expect(cg.validateSync()).toBeUndefined();
       expect(cg.invitationStatus).toBe('pending');
+      expect(cg.active).toBe(true);
       expect(cg.notificationPreferences.notifyAfterMinutes).toBe(30);
-      expect(cg.permissions.shareMissedDose).toBe(true);
+      expect(cg.permissions.receiveMissedDoseNotifications).toBe(true);
+      expect(cg.permissions.viewSafetyAlerts).toBe(false);
     });
   });
 
