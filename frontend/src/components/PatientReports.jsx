@@ -1,9 +1,10 @@
-
 import { useEffect, useMemo, useState } from 'react'
 import { FileText, Printer, CheckCircle2, AlertCircle, Activity } from 'lucide-react'
 import { DEFAULT_PATIENT_ID } from '../data/demoPatients.js'
 import { CATALOG } from '../data/catalog.js'
 import { loadPatients } from '../utils/demoStorage.js'
+import { useAuth } from '../context/AuthContext.jsx'
+import { fetchAdherenceReportApi, fetchMyProfile } from '../utils/apiClient.js'
 
 const todayString = () => {
   const now = new Date()
@@ -30,23 +31,47 @@ const formatTime = (time) => {
 export default function PatientReports({
   patientId = DEFAULT_PATIENT_ID,
 }) {
+  const { user } = useAuth()
+  const isAuthenticated = Boolean(user)
+
   const [patients, setPatients] = useState([])
+  const [authReport, setAuthReport] = useState(null)
+  const [authProfileId, setAuthProfileId] = useState('')
+  const [loading, setLoading] = useState(isAuthenticated)
   const [range, setRange] = useState('30')
 
   useEffect(() => {
-    setPatients(loadPatients())
-  }, [])
+    let active = true
+    if (isAuthenticated) {
+      setLoading(true)
+      Promise.all([fetchAdherenceReportApi(range), fetchMyProfile().catch(() => null)])
+        .then(([reportData, profileData]) => {
+          if (!active) return
+          setAuthReport(reportData?.report || null)
+          setAuthProfileId(profileData?.profile?._id || user.id)
+        })
+        .finally(() => {
+          if (active) setLoading(false)
+        })
+    } else {
+      setPatients(loadPatients())
+      setLoading(false)
+    }
+    return () => {
+      active = false
+    }
+  }, [isAuthenticated, user?.id, range])
 
-  const patient = patients.find((item) => item.id === patientId)
+  const demoPatient = patients.find((item) => item.id === patientId)
 
-  const report = useMemo(() => {
-    if (!patient) return null
+  const demoReport = useMemo(() => {
+    if (isAuthenticated || !demoPatient) return null
 
     const endDate = new Date(`${todayString()}T23:59:59`)
     const startDate = new Date(endDate)
     startDate.setDate(startDate.getDate() - Number(range) + 1)
 
-    const records = (patient.doseLog || []).filter((record) => {
+    const records = (demoPatient.doseLog || []).filter((record) => {
       if (!record.date) return false
 
       const recordDate = new Date(`${record.date}T12:00:00`)
@@ -58,7 +83,7 @@ export default function PatientReports({
     const total = taken + missed
     const adherence = total > 0 ? Math.round((taken / total) * 100) : 0
 
-    const medicineSummary = (patient.medicines || []).map((medicine) => {
+    const medicineSummary = (demoPatient.medicines || []).map((medicine) => {
       const medicineRecords = records.filter(
         (record) => record.medicineId === medicine.id
       )
@@ -96,9 +121,13 @@ export default function PatientReports({
       adherence,
       medicineSummary,
     }
-  }, [patient, range])
+  }, [isAuthenticated, demoPatient, range])
 
-  if (!patient || !report) {
+  const report = isAuthenticated ? authReport : demoReport
+  const displayName = isAuthenticated ? user.name : demoPatient?.name
+  const displayId = isAuthenticated ? authProfileId : demoPatient?.id
+
+  if (loading || !report || (!isAuthenticated && !demoPatient)) {
     return (
       <section className="person-a-section">
         <p>Loading patient report...</p>
@@ -106,7 +135,7 @@ export default function PatientReports({
     )
   }
 
-  const recentRecords = [...report.records]
+  const recentRecords = [...(report.records || [])]
     .sort((a, b) => {
       const dateCompare = String(b.date || '').localeCompare(
         String(a.date || '')
@@ -151,8 +180,8 @@ export default function PatientReports({
         </label>
 
         <div>
-          <strong>{patient.name}</strong>
-          <span>Patient ID: {patient.id}</span>
+          <strong>{displayName}</strong>
+          <span>Patient ID: {displayId}</span>
         </div>
       </div>
 
@@ -243,14 +272,10 @@ export default function PatientReports({
         ) : (
           <div className="dose-history-list">
             {recentRecords.map((record, index) => {
-              const medicine = patient.medicines.find(
+              const medSummary = report.medicineSummary.find(
                 (item) => item.id === record.medicineId
               )
-
-              const medicineName =
-                CATALOG.find((item) => item.id === medicine?.medId)?.name ||
-                medicine?.medId ||
-                'Medicine'
+              const medicineName = medSummary?.name || 'Medicine'
 
               return (
                 <article
@@ -276,8 +301,7 @@ export default function PatientReports({
 
       <p className="person-a-note">
         This report uses only recorded taken and missed doses. Pending doses
-        are not included in the adherence percentage. It is a demonstration
-        report, not a clinical assessment.
+        are not included in the adherence percentage.
       </p>
     </section>
   )

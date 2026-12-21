@@ -1,9 +1,16 @@
-
 import { useEffect, useState, useRef } from 'react'
 import { Plus, Pencil, Trash2, Pause, Play, X, Save, Pill } from 'lucide-react'
 import { CATALOG } from '../data/catalog.js'
 import { DEFAULT_PATIENT_ID } from '../data/demoPatients.js'
 import { loadPatients, savePatients } from '../utils/demoStorage.js'
+import { useAuth } from '../context/AuthContext.jsx'
+import {
+  fetchMedicationsApi,
+  addMedicationApi,
+  updateMedicationApi,
+  togglePauseMedicationApi,
+  deleteMedicationApi,
+} from '../utils/apiClient.js'
 
 const EMPTY_FORM = {
   medId: '',
@@ -16,7 +23,12 @@ const EMPTY_FORM = {
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export default function MedicationManager({ patientId = DEFAULT_PATIENT_ID }) {
+  const { user } = useAuth()
+  const isAuthenticated = Boolean(user)
+
   const [patients, setPatients] = useState([])
+  const [authMeds, setAuthMeds] = useState([])
+  const [loading, setLoading] = useState(isAuthenticated)
   const [form, setForm] = useState(EMPTY_FORM)
   const [editingId, setEditingId] = useState(null)
   const [showForm, setShowForm] = useState(false)
@@ -25,25 +37,46 @@ export default function MedicationManager({ patientId = DEFAULT_PATIENT_ID }) {
   const formRef = useRef(null)
 
   useEffect(() => {
-  if (showForm) {
-    const timer = setTimeout(() => {
-      formRef.current?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start',
-      })
-    }, 100)
+    if (showForm) {
+      const timer = setTimeout(() => {
+        formRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        })
+      }, 100)
 
-    return () => clearTimeout(timer)
-  }
-}, [showForm])
+      return () => clearTimeout(timer)
+    }
+  }, [showForm])
 
   useEffect(() => {
-    setPatients(loadPatients())
-  }, [])
+    let active = true
+    if (isAuthenticated) {
+      setLoading(true)
+      fetchMedicationsApi()
+        .then((data) => {
+          if (active) setAuthMeds(data?.medications || [])
+        })
+        .catch((err) => {
+          if (active) setMessage(err.message || 'Could not load medications.')
+        })
+        .finally(() => {
+          if (active) setLoading(false)
+        })
+    } else {
+      setPatients(loadPatients())
+      setLoading(false)
+    }
+    return () => {
+      active = false
+    }
+  }, [isAuthenticated, user?.id])
 
-  const patient = patients.find((p) => p.id === patientId)
+  const demoPatient = patients.find((p) => p.id === patientId)
+  const medicinesList = isAuthenticated ? authMeds : (demoPatient?.medicines || [])
+  const displayName = isAuthenticated ? user.name : demoPatient?.name
 
-  const persist = (updatedPatients) => {
+  const persistDemo = (updatedPatients) => {
     savePatients(updatedPatients)
     setPatients(updatedPatients)
   }
@@ -60,7 +93,7 @@ export default function MedicationManager({ patientId = DEFAULT_PATIENT_ID }) {
       medId: medicine.medId,
       dose: medicine.dose,
       time: medicine.time,
-      days: [...medicine.days],
+      days: [...(medicine.days || DAYS)],
       foodNote: medicine.foodNote || '',
     })
     setEditingId(medicine.id)
@@ -86,13 +119,46 @@ export default function MedicationManager({ patientId = DEFAULT_PATIENT_ID }) {
     }))
   }
 
-  const saveMedicine = (event) => {
+  const saveMedicine = async (event) => {
     event.preventDefault()
 
-    if (!patient) return
+    if (!isAuthenticated && !demoPatient) return
 
     if (!form.medId || !form.dose || !form.time || form.days.length === 0) {
       setMessage('Please complete all required fields and select at least one day.')
+      return
+    }
+
+    if (isAuthenticated) {
+      try {
+        if (editingId) {
+          const res = await updateMedicationApi(editingId, {
+            medId: form.medId,
+            dose: form.dose,
+            time: form.time,
+            days: form.days,
+            foodNote: form.foodNote.trim(),
+          })
+          setAuthMeds((prev) =>
+            prev.map((m) => (m.id === editingId ? res.medication : m))
+          )
+        } else {
+          const res = await addMedicationApi({
+            medId: form.medId,
+            dose: form.dose,
+            time: form.time,
+            days: form.days,
+            foodNote: form.foodNote.trim(),
+          })
+          setAuthMeds((prev) => [...prev, res.medication])
+        }
+        setShowForm(false)
+        setEditingId(null)
+        setForm(EMPTY_FORM)
+        setMessage(editingId ? 'Medicine updated.' : 'Medicine added.')
+      } catch (err) {
+        setMessage(err.message || 'Failed to save medicine.')
+      }
       return
     }
 
@@ -120,15 +186,26 @@ export default function MedicationManager({ patientId = DEFAULT_PATIENT_ID }) {
       return { ...p, medicines }
     })
 
-    persist(updatedPatients)
+    persistDemo(updatedPatients)
     setShowForm(false)
     setEditingId(null)
     setForm(EMPTY_FORM)
     setMessage(editingId ? 'Medicine updated.' : 'Medicine added.')
   }
 
-  const deleteMedicine = (medicineId) => {
-    if (!patient) return
+  const deleteMedicine = async (medicineId) => {
+    if (isAuthenticated) {
+      try {
+        await deleteMedicationApi(medicineId)
+        setAuthMeds((prev) => prev.filter((m) => m.id !== medicineId))
+        setMessage('Medicine deleted.')
+      } catch (err) {
+        setMessage(err.message || 'Failed to delete medicine.')
+      }
+      return
+    }
+
+    if (!demoPatient) return
 
     const updatedPatients = patients.map((p) =>
       p.id === patientId
@@ -136,12 +213,25 @@ export default function MedicationManager({ patientId = DEFAULT_PATIENT_ID }) {
         : p
     )
 
-    persist(updatedPatients)
+    persistDemo(updatedPatients)
     setMessage('Medicine deleted.')
   }
 
-  const togglePaused = (medicineId) => {
-    if (!patient) return
+  const togglePaused = async (medicineId) => {
+    if (isAuthenticated) {
+      try {
+        const res = await togglePauseMedicationApi(medicineId)
+        setAuthMeds((prev) =>
+          prev.map((m) => (m.id === medicineId ? res.medication : m))
+        )
+        setMessage('Medicine status updated.')
+      } catch (err) {
+        setMessage(err.message || 'Failed to update medicine status.')
+      }
+      return
+    }
+
+    if (!demoPatient) return
 
     const updatedPatients = patients.map((p) =>
       p.id === patientId
@@ -154,11 +244,11 @@ export default function MedicationManager({ patientId = DEFAULT_PATIENT_ID }) {
         : p
     )
 
-    persist(updatedPatients)
+    persistDemo(updatedPatients)
     setMessage('Medicine status updated.')
   }
 
-  if (!patient) {
+  if (loading || (!isAuthenticated && !demoPatient)) {
     return (
       <section className="person-a-section">
         <p>Loading medication data...</p>
@@ -182,15 +272,15 @@ export default function MedicationManager({ patientId = DEFAULT_PATIENT_ID }) {
 
       <div className="person-a-card">
         <div className="person-a-card-heading">
-          <h3><Pill size={18} /> {patient.name}'s medicines</h3>
-          <span className="count">{patient.medicines.length} medicines</span>
+          <h3><Pill size={18} /> {displayName}'s medicines</h3>
+          <span className="count">{medicinesList.length} medicines</span>
         </div>
 
-        {patient.medicines.length === 0 ? (
+        {medicinesList.length === 0 ? (
           <p className="empty">No medicines added yet.</p>
         ) : (
           <div className="medicine-list">
-            {patient.medicines.map((medicine) => {
+            {medicinesList.map((medicine) => {
               const details = CATALOG.find((m) => m.id === medicine.medId)
 
               return (
@@ -201,7 +291,7 @@ export default function MedicationManager({ patientId = DEFAULT_PATIENT_ID }) {
                       {medicine.dose} · {medicine.time}
                     </p>
                     <small>
-                      {medicine.days.join(', ')}
+                      {(medicine.days || []).join(', ')}
                       {medicine.foodNote ? ` · ${medicine.foodNote}` : ''}
                     </small>
                     <span className={`medicine-status ${medicine.paused ? 'paused' : 'active'}`}>

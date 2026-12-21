@@ -1,9 +1,15 @@
-
 import { useEffect, useState } from 'react'
 import { Clock, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react'
 import { DEFAULT_PATIENT_ID } from '../data/demoPatients.js'
 import { CATALOG } from '../data/catalog.js'
 import { loadPatients, savePatients } from '../utils/demoStorage.js'
+import { useAuth } from '../context/AuthContext.jsx'
+import {
+  fetchMedicationsApi,
+  fetchDosesApi,
+  recordDoseApi,
+  checkMissedDosesApi,
+} from '../utils/apiClient.js'
 
 const todayString = () => {
   const now = new Date()
@@ -24,22 +30,51 @@ const formatTime = (time) => {
 }
 
 export default function DoseHistory({ patientId = DEFAULT_PATIENT_ID }) {
+  const { user } = useAuth()
+  const isAuthenticated = Boolean(user)
+
   const [patients, setPatients] = useState([])
+  const [authMeds, setAuthMeds] = useState([])
+  const [authDoses, setAuthDoses] = useState([])
+  const [loading, setLoading] = useState(isAuthenticated)
   const [selectedDate, setSelectedDate] = useState(todayString())
   const [message, setMessage] = useState('')
 
   useEffect(() => {
-    setPatients(loadPatients())
-  }, [])
+    let active = true
+    if (isAuthenticated) {
+      setLoading(true)
+      Promise.all([fetchMedicationsApi(), fetchDosesApi(selectedDate)])
+        .then(([medData, doseData]) => {
+          if (!active) return
+          setAuthMeds(medData?.medications || [])
+          setAuthDoses(doseData?.doses || [])
+        })
+        .catch((err) => {
+          if (active) setMessage(err.message || 'Could not load dose history.')
+        })
+        .finally(() => {
+          if (active) setLoading(false)
+        })
+    } else {
+      setPatients(loadPatients())
+      setLoading(false)
+    }
+    return () => {
+      active = false
+    }
+  }, [isAuthenticated, user?.id, selectedDate])
 
-  const patient = patients.find((item) => item.id === patientId)
+  const demoPatient = patients.find((item) => item.id === patientId)
+  const medicines = isAuthenticated ? authMeds : (demoPatient?.medicines || [])
+  const doseLog = isAuthenticated ? authDoses : (demoPatient?.doseLog || [])
 
-  const persist = (updatedPatients) => {
+  const persistDemo = (updatedPatients) => {
     savePatients(updatedPatients)
     setPatients(updatedPatients)
   }
 
-  if (!patient) {
+  if (loading || (!isAuthenticated && !demoPatient)) {
     return (
       <section className="person-a-section">
         <p>Loading dose history...</p>
@@ -50,13 +85,13 @@ export default function DoseHistory({ patientId = DEFAULT_PATIENT_ID }) {
   const dateObject = new Date(`${selectedDate}T12:00:00`)
   const selectedDay = weekday(dateObject)
 
-  const scheduledMedicines = patient.medicines.filter(
+  const scheduledMedicines = medicines.filter(
     (medicine) =>
-      !medicine.paused && medicine.days.includes(selectedDay)
+      !medicine.paused && (medicine.days || []).includes(selectedDay)
   )
 
   const getDoseRecord = (medicine) =>
-    patient.doseLog.find(
+    doseLog.find(
       (record) =>
         record.medicineId === medicine.id &&
         record.date === selectedDate &&
@@ -76,7 +111,40 @@ export default function DoseHistory({ patientId = DEFAULT_PATIENT_ID }) {
     return 'pending'
   }
 
-  const updateDose = (medicine, status) => {
+  const updateDose = async (medicine, status) => {
+    if (isAuthenticated) {
+      try {
+        const res = await recordDoseApi({
+          medicineId: medicine.id,
+          date: selectedDate,
+          scheduledTime: medicine.time,
+          status,
+        })
+        setAuthDoses((prev) => {
+          const idx = prev.findIndex(
+            (r) =>
+              r.medicineId === medicine.id &&
+              r.date === selectedDate &&
+              r.scheduledTime === medicine.time
+          )
+          if (idx >= 0) {
+            const copy = [...prev]
+            copy[idx] = res.dose
+            return copy
+          }
+          return [...prev, res.dose]
+        })
+        setMessage(
+          status === 'taken'
+            ? 'Dose marked as taken.'
+            : 'Dose marked as missed.'
+        )
+      } catch (err) {
+        setMessage(err.message || 'Could not update dose.')
+      }
+      return
+    }
+
     const updatedPatients = patients.map((item) => {
       if (item.id !== patientId) return item
 
@@ -100,18 +168,18 @@ export default function DoseHistory({ patientId = DEFAULT_PATIENT_ID }) {
           : null,
       }
 
-      const doseLog = [...item.doseLog]
+      const nextDoseLog = [...item.doseLog]
 
       if (existingIndex >= 0) {
-        doseLog[existingIndex] = doseRecord
+        nextDoseLog[existingIndex] = doseRecord
       } else {
-        doseLog.push(doseRecord)
+        nextDoseLog.push(doseRecord)
       }
 
-      return { ...item, doseLog }
+      return { ...item, doseLog: nextDoseLog }
     })
 
-    persist(updatedPatients)
+    persistDemo(updatedPatients)
     setMessage(
       status === 'taken'
         ? 'Dose marked as taken.'
@@ -119,15 +187,33 @@ export default function DoseHistory({ patientId = DEFAULT_PATIENT_ID }) {
     )
   }
 
-  const checkMissedDoses = () => {
+  const checkMissedDoses = async () => {
     const now = new Date()
     const currentDate = todayString()
+    const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+
+    if (isAuthenticated) {
+      try {
+        const res = await checkMissedDosesApi({ date: currentDate, currentTime })
+        setSelectedDate(currentDate)
+        setAuthDoses(res.logs || [])
+        setMessage(
+          res.newlyMissed
+            ? `${res.newlyMissed} overdue dose(s) recorded as missed.`
+            : 'No new overdue doses found.'
+        )
+      } catch (err) {
+        setMessage(err.message || 'Could not check missed doses.')
+      }
+      return
+    }
+
     let newlyMissed = 0
 
     const updatedPatients = patients.map((item) => {
       if (item.id !== patientId) return item
 
-      const doseLog = [...item.doseLog]
+      const nextDoseLog = [...item.doseLog]
 
       item.medicines
         .filter(
@@ -140,18 +226,18 @@ export default function DoseHistory({ patientId = DEFAULT_PATIENT_ID }) {
 
           if (now <= scheduled) return
 
-          const index = doseLog.findIndex(
+          const index = nextDoseLog.findIndex(
             (record) =>
               record.medicineId === medicine.id &&
               record.date === currentDate &&
               record.scheduledTime === medicine.time
           )
 
-          if (index >= 0 && doseLog[index].status === 'taken') return
-          if (index >= 0 && doseLog[index].status === 'missed') return
+          if (index >= 0 && nextDoseLog[index].status === 'taken') return
+          if (index >= 0 && nextDoseLog[index].status === 'missed') return
 
           const missedRecord = {
-            id: index >= 0 ? doseLog[index].id : `LOG-${Date.now()}-${newlyMissed}`,
+            id: index >= 0 ? nextDoseLog[index].id : `LOG-${Date.now()}-${newlyMissed}`,
             medicineId: medicine.id,
             date: currentDate,
             scheduledTime: medicine.time,
@@ -160,18 +246,18 @@ export default function DoseHistory({ patientId = DEFAULT_PATIENT_ID }) {
           }
 
           if (index >= 0) {
-            doseLog[index] = missedRecord
+            nextDoseLog[index] = missedRecord
           } else {
-            doseLog.push(missedRecord)
+            nextDoseLog.push(missedRecord)
           }
 
           newlyMissed += 1
         })
 
-      return { ...item, doseLog }
+      return { ...item, doseLog: nextDoseLog }
     })
 
-    persist(updatedPatients)
+    persistDemo(updatedPatients)
 
     setSelectedDate(currentDate)
     setMessage(
@@ -181,12 +267,12 @@ export default function DoseHistory({ patientId = DEFAULT_PATIENT_ID }) {
     )
   }
 
-  const history = patient.doseLog
+  const history = doseLog
     .filter((record) => record.date === selectedDate)
     .sort((a, b) =>
-        String(a.scheduledTime || '').localeCompare(
+      String(a.scheduledTime || '').localeCompare(
         String(b.scheduledTime || '')
-        )
+      )
     )
 
   const takenCount = scheduledMedicines.filter(
@@ -251,7 +337,7 @@ export default function DoseHistory({ patientId = DEFAULT_PATIENT_ID }) {
               .slice()
               .sort((a, b) =>
                 String(a.time || '').localeCompare(String(b.time || ''))
-                )
+              )
               .map((medicine) => {
                 const details = CATALOG.find(
                   (item) => item.id === medicine.medId
@@ -299,7 +385,7 @@ export default function DoseHistory({ patientId = DEFAULT_PATIENT_ID }) {
         ) : (
           <div className="dose-history-list">
             {history.map((record) => {
-              const medicine = patient.medicines.find(
+              const medicine = medicines.find(
                 (item) => item.id === record.medicineId
               )
               const details = CATALOG.find(
@@ -329,8 +415,9 @@ export default function DoseHistory({ patientId = DEFAULT_PATIENT_ID }) {
       )}
 
       <p className="person-a-note">
-        Demo behaviour: missed-dose checks run only when you click the button.
-        No background monitoring or real notifications are enabled.
+        {isAuthenticated
+          ? 'Your dose history is saved securely to your MediSync account.'
+          : 'Demo behaviour: missed-dose checks run only when you click the button. No background monitoring or real notifications are enabled.'}
       </p>
     </section>
   )

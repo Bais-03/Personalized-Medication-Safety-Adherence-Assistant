@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import {
   Users,
@@ -10,6 +9,13 @@ import {
 } from 'lucide-react'
 import { DEFAULT_PATIENT_ID } from '../data/demoPatients.js'
 import { loadPatients, savePatients } from '../utils/demoStorage.js'
+import { useAuth } from '../context/AuthContext.jsx'
+import {
+  fetchCaregiverApi,
+  saveCaregiverApi,
+  toggleCaregiverApi,
+  deleteCaregiverApi,
+} from '../utils/apiClient.js'
 
 const EMPTY_CAREGIVER = {
   name: '',
@@ -24,25 +30,51 @@ const EMPTY_CAREGIVER = {
 export default function CaregiverManager({
   patientId = DEFAULT_PATIENT_ID,
 }) {
+  const { user } = useAuth()
+  const isAuthenticated = Boolean(user)
+
   const [patients, setPatients] = useState([])
+  const [authCaregiver, setAuthCaregiver] = useState(null)
+  const [loading, setLoading] = useState(isAuthenticated)
   const [form, setForm] = useState(EMPTY_CAREGIVER)
   const [message, setMessage] = useState('')
   const [showForm, setShowForm] = useState(false)
 
   useEffect(() => {
-    const data = loadPatients()
-    setPatients(data)
-
-    const patient = data.find((item) => item.id === patientId)
-    if (patient?.caregiver) {
-      setForm({ ...EMPTY_CAREGIVER, ...patient.caregiver })
+    let active = true
+    if (isAuthenticated) {
+      setLoading(true)
+      fetchCaregiverApi()
+        .then((data) => {
+          if (!active) return
+          const cg = data?.caregiver || null
+          setAuthCaregiver(cg)
+          setForm(cg ? { ...EMPTY_CAREGIVER, ...cg } : EMPTY_CAREGIVER)
+        })
+        .catch((err) => {
+          if (active) setMessage(err.message || 'Could not load caregiver details.')
+        })
+        .finally(() => {
+          if (active) setLoading(false)
+        })
+    } else {
+      const data = loadPatients()
+      setPatients(data)
+      const patient = data.find((item) => item.id === patientId)
+      if (patient?.caregiver) {
+        setForm({ ...EMPTY_CAREGIVER, ...patient.caregiver })
+      }
+      setLoading(false)
     }
-  }, [patientId])
+    return () => {
+      active = false
+    }
+  }, [isAuthenticated, user?.id, patientId])
 
-  const patient = patients.find((item) => item.id === patientId)
-  const caregiver = patient?.caregiver
+  const demoPatient = patients.find((item) => item.id === patientId)
+  const caregiver = isAuthenticated ? authCaregiver : demoPatient?.caregiver
 
-  const persistCaregiver = (caregiverData) => {
+  const persistDemoCaregiver = (caregiverData) => {
     const updatedPatients = patients.map((item) =>
       item.id === patientId
         ? { ...item, caregiver: caregiverData }
@@ -60,7 +92,7 @@ export default function CaregiverManager({
     }))
   }
 
-  const saveCaregiver = (event) => {
+  const saveCaregiver = async (event) => {
     event.preventDefault()
 
     if (!form.name.trim() || !form.email.trim() || !form.relation.trim()) {
@@ -82,20 +114,49 @@ export default function CaregiverManager({
       relation: form.relation.trim(),
     }
 
-    persistCaregiver(caregiverData)
+    if (isAuthenticated) {
+      try {
+        const res = await saveCaregiverApi(caregiverData)
+        setAuthCaregiver(res.caregiver)
+        setForm({ ...EMPTY_CAREGIVER, ...res.caregiver })
+        setShowForm(false)
+        setMessage('Caregiver saved successfully.')
+      } catch (err) {
+        setMessage(err.message || 'Could not save caregiver.')
+      }
+      return
+    }
+
+    persistDemoCaregiver(caregiverData)
     setShowForm(false)
     setMessage('Caregiver saved. Demo invitation recorded successfully.')
   }
 
-  const toggleAccess = () => {
+  const toggleAccess = async () => {
     if (!caregiver) return
+
+    if (isAuthenticated) {
+      try {
+        const res = await toggleCaregiverApi()
+        setAuthCaregiver(res.caregiver)
+        setForm({ ...EMPTY_CAREGIVER, ...res.caregiver })
+        setMessage(
+          res.caregiver.enabled
+            ? 'Caregiver access enabled.'
+            : 'Caregiver access paused.'
+        )
+      } catch (err) {
+        setMessage(err.message || 'Could not update caregiver access.')
+      }
+      return
+    }
 
     const updated = {
       ...caregiver,
       enabled: !caregiver.enabled,
     }
 
-    persistCaregiver(updated)
+    persistDemoCaregiver(updated)
     setForm({ ...EMPTY_CAREGIVER, ...updated })
     setMessage(
       updated.enabled
@@ -104,16 +165,29 @@ export default function CaregiverManager({
     )
   }
 
-  const removeCaregiver = () => {
+  const removeCaregiver = async () => {
     if (!caregiver) return
 
-    persistCaregiver(null)
+    if (isAuthenticated) {
+      try {
+        await deleteCaregiverApi()
+        setAuthCaregiver(null)
+        setForm(EMPTY_CAREGIVER)
+        setShowForm(false)
+        setMessage('Caregiver removed.')
+      } catch (err) {
+        setMessage(err.message || 'Could not remove caregiver.')
+      }
+      return
+    }
+
+    persistDemoCaregiver(null)
     setForm(EMPTY_CAREGIVER)
     setShowForm(false)
     setMessage('Caregiver removed from this demo patient.')
   }
 
-  if (!patient) {
+  if (loading || (!isAuthenticated && !demoPatient)) {
     return (
       <section className="person-a-section">
         <p>Loading caregiver information...</p>
@@ -315,8 +389,9 @@ export default function CaregiverManager({
       )}
 
       <p className="person-a-note">
-        Demo only: caregiver invitations and notifications are simulated.
-        No email or real notification is sent.
+        {isAuthenticated
+          ? 'Caregiver preferences are saved to your MediSync account.'
+          : 'Demo only: caregiver invitations and notifications are simulated. No email or real notification is sent.'}
       </p>
     </section>
   )

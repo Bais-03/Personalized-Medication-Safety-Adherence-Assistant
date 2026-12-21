@@ -1,11 +1,28 @@
-import { useMemo, useState, useRef, useEffect } from 'react'
+import { useMemo, useState, useRef, useEffect, useCallback } from 'react'
 import {
   Check, RotateCcw, Trash2, Search, Plus, ShieldCheck, ShieldAlert, AlertTriangle, Users, Bell,
-  Pill, PackageOpen, Flame, Clock, X, Stethoscope, Info,
+  Pill, PackageOpen, Flame, Clock, X, Stethoscope, Info, RefreshCw,
 } from 'lucide-react'
 import { CATALOG, ALLERGY_OPTIONS, CONDITION_OPTIONS, INITIAL_SCHEDULE, getMed, runChecks } from '../data/catalog.js'
 import { Capsule, Tablet } from './Illustrations.jsx'
 import { runSafetyTests } from '../data/safetyTests'
+import { useAuth } from '../context/AuthContext.jsx'
+import {
+  fetchMyProfile,
+  addAllergyApi,
+  removeAllergyApi,
+  addConditionApi,
+  removeConditionApi,
+  fetchMedicationsApi,
+  addMedicationApi,
+  updateMedicationApi,
+  deleteMedicationApi,
+  fetchDosesApi,
+  recordDoseApi,
+  fetchAdherenceReportApi,
+  fetchCaregiverApi,
+  simulateMissedCheckInApi,
+} from '../utils/apiClient.js'
 
 const fmt = (t) => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
 const SEV = {
@@ -14,6 +31,12 @@ const SEV = {
 }
 const BASE_DAYS = [100, 75, 100, 100, 100, 100]
 const DEFAULT_STOCK = { metformin: 18, amlodipine: 5, dolo: 22, atorvastatin: 11 }
+const ALL_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+const todayString = () => {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
 
 function PillIcon({ id, size = 34 }) {
   const i = CATALOG.findIndex((m) => m.id === id)
@@ -30,21 +53,31 @@ function Card({ className = '', title, icon: Icon, right, children, id }) {
 }
 
 export default function Dashboard() {
-  const [schedule, setSchedule] = useState(INITIAL_SCHEDULE)
-  const [allergies, setAllergies] = useState(['penicillin'])
-  const [conditions, setConditions] = useState([
-    'hypertension',
-    'diabetes',
-    'high-cholesterol'
-  ])
+  const { user } = useAuth()
+  const isAuthenticated = Boolean(user)
+
+  const [schedule, setSchedule] = useState(() => (isAuthenticated ? [] : INITIAL_SCHEDULE))
+  const [allergies, setAllergies] = useState(() => (isAuthenticated ? [] : ['penicillin']))
+  const [conditions, setConditions] = useState(() =>
+    isAuthenticated ? [] : ['hypertension', 'diabetes', 'high-cholesterol']
+  )
+  const [patientProfile, setPatientProfile] = useState(null)
+  const [caregiver, setCaregiver] = useState(null)
+  const [weeklyBars, setWeeklyBars] = useState([])
+  const [loading, setLoading] = useState(isAuthenticated)
+
   const [query, setQuery] = useState('')
   const [candidate, setCandidate] = useState(null)
-  const [feed, setFeed] = useState([
-    { id: 1, tone: 'green', t: '8:02 AM', msg: 'Metformin confirmed. Aarav saw the update.' },
-    { id: 2, tone: 'sky', t: 'Yesterday', msg: 'Weekly report shared with Dr. Iyer.' },
-  ])
+  const [feed, setFeed] = useState(() =>
+    isAuthenticated
+      ? []
+      : [
+          { id: 1, tone: 'green', t: '8:02 AM', msg: 'Metformin confirmed. Aarav saw the update.' },
+          { id: 2, tone: 'sky', t: 'Yesterday', msg: 'Weekly report shared with Dr. Iyer.' },
+        ]
+  )
   const [grace, setGrace] = useState(30)
-  const [stock, setStock] = useState(DEFAULT_STOCK)
+  const [stock, setStock] = useState(() => (isAuthenticated ? {} : DEFAULT_STOCK))
   const [reminded, setReminded] = useState({})
   const [toasts, setToasts] = useState([])
   const [hover, setHover] = useState(null)
@@ -56,39 +89,189 @@ export default function Dashboard() {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200)
   }
 
-  const medIds = schedule.map((s) => s.medId)
+  const loadAuthenticatedDashboard = useCallback(async () => {
+    if (!isAuthenticated) return
+    setLoading(true)
+    const todayStr = todayString()
+    const todayWeekday = new Date().toLocaleDateString('en-US', { weekday: 'short' })
+
+    try {
+      const [profileRes, medsRes, dosesRes, reportRes, caregiverRes] = await Promise.all([
+        fetchMyProfile(),
+        fetchMedicationsApi(),
+        fetchDosesApi(todayStr),
+        fetchAdherenceReportApi(7),
+        fetchCaregiverApi(),
+      ])
+
+      const profile = profileRes?.profile || null
+      setPatientProfile(profile)
+      setAllergies(
+        (profile?.allergies || [])
+          .filter((a) => a.verificationStatus !== 'refuted')
+          .map((a) => a.substanceId)
+      )
+      setConditions(
+        (profile?.medicalConditions || [])
+          .filter((c) => c.status !== 'resolved')
+          .map((c) => c.conditionId || String(c.name || '').toLowerCase())
+      )
+
+      const meds = medsRes?.medications || []
+      const doses = dosesRes?.doses || []
+
+      const activeTodayMeds = meds.filter(
+        (m) => !m.paused && (!m.days?.length || m.days.includes(todayWeekday))
+      )
+
+      const mappedSchedule = activeTodayMeds.map((m) => {
+        const doseRecord = doses.find(
+          (d) => d.medicineId === m.id && d.date === todayStr && d.scheduledTime === m.time
+        )
+        return {
+          id: m.id,
+          medId: m.medId,
+          dose: m.dose,
+          time: m.time,
+          note: m.foodNote || 'Scheduled dose',
+          taken: doseRecord?.status === 'taken',
+        }
+      })
+      setSchedule(mappedSchedule)
+
+      const nextStock = {}
+      const nextReminded = {}
+      for (const m of activeTodayMeds) {
+        nextStock[m.id] = m.stockDaysLeft ?? 30
+        if (m.refillReminded) nextReminded[m.id] = true
+      }
+      setStock(nextStock)
+      setReminded(nextReminded)
+
+      setWeeklyBars(reportRes?.report?.weeklyBars || [])
+      setCaregiver(caregiverRes?.caregiver || null)
+      if (caregiverRes?.caregiver?.notifyAfterMinutes) {
+        setGrace(caregiverRes.caregiver.notifyAfterMinutes)
+      }
+      setFeed(caregiverRes?.feed || [])
+    } catch (err) {
+      notify(err.message || 'Could not load dashboard data', 'amber')
+    } finally {
+      setLoading(false)
+    }
+  }, [isAuthenticated])
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadAuthenticatedDashboard()
+    }
+  }, [isAuthenticated, user?.id, loadAuthenticatedDashboard])
+
+  const medIds = schedule.map((s) => s.medId).filter((id) => Boolean(getMed(id)))
   const alerts = useMemo(
-  () => runChecks(medIds, allergies, conditions),
-  [schedule, allergies, conditions]
+    () => runChecks(medIds, allergies, conditions),
+    [medIds, allergies, conditions]
   )
+
   const taken = schedule.filter((s) => s.taken).length
   const pct = schedule.length ? Math.round((taken / schedule.length) * 100) : 0
-  const week = [...BASE_DAYS, pct]
-  const avg = Math.round(week.reduce((a, b) => a + b, 0) / week.length)
   const today = new Date()
-  const labels = week.map((_, i) => { const d = new Date(today); d.setDate(d.getDate() - (6 - i)); return d.toLocaleDateString('en', { weekday: 'short' }) })
+
+  const week = isAuthenticated
+    ? weeklyBars.length === 7
+      ? weeklyBars.map((b, idx) => (idx === 6 && schedule.length > 0 && !b.hasRecords ? pct : b.pct))
+      : [0, 0, 0, 0, 0, 0, pct]
+    : [...BASE_DAYS, pct]
+
+  const avg = Math.round(week.reduce((a, b) => a + b, 0) / week.length)
+  const labels = isAuthenticated && weeklyBars.length === 7
+    ? weeklyBars.map((b) => b.label)
+    : week.map((_, i) => {
+        const d = new Date(today)
+        d.setDate(d.getDate() - (6 - i))
+        return d.toLocaleDateString('en', { weekday: 'short' })
+      })
+
   const nextDose = schedule.filter((s) => !s.taken).sort((a, b) => a.time.localeCompare(b.time))[0]
 
-  const toggle = (id) => {
-    setSchedule((s) => s.map((x) => (x.id === id ? { ...x, taken: !x.taken } : x)))
+  const toggle = async (id) => {
     const it = schedule.find((x) => x.id === id)
-    if (!it.taken) {
+    if (!it) return
+    const nextTaken = !it.taken
+
+    if (isAuthenticated) {
+      try {
+        await recordDoseApi({
+          medicineId: id,
+          date: todayString(),
+          scheduledTime: it.time,
+          status: nextTaken ? 'taken' : 'pending',
+        })
+        setSchedule((s) => s.map((x) => (x.id === id ? { ...x, taken: nextTaken } : x)))
+        if (nextTaken) {
+          notify(`${getMed(it.medId)?.name || it.medId} marked as taken`)
+          setFeed((f) => [
+            { id: Date.now(), tone: 'green', t: 'Just now', msg: `${getMed(it.medId)?.name || it.medId} confirmed.` },
+            ...f,
+          ].slice(0, 5))
+        }
+        const reportRes = await fetchAdherenceReportApi(7).catch(() => null)
+        if (reportRes?.report?.weeklyBars) {
+          setWeeklyBars(reportRes.report.weeklyBars)
+        }
+      } catch (err) {
+        notify(err.message || 'Could not update dose', 'amber')
+      }
+      return
+    }
+
+    setSchedule((s) => s.map((x) => (x.id === id ? { ...x, taken: nextTaken } : x)))
+    if (nextTaken) {
       notify(`${getMed(it.medId).name} marked as taken`)
       setFeed((f) => [{ id: Date.now(), tone: 'green', t: 'Just now', msg: `${getMed(it.medId).name} confirmed. Care Circle updated.` }, ...f].slice(0, 5))
     }
   }
-  const remove = (id) => {
+
+  const remove = async (id) => {
     const it = schedule.find((x) => x.id === id)
+    if (!it) return
+
+    if (isAuthenticated) {
+      try {
+        await deleteMedicationApi(id)
+        setSchedule((s) => s.filter((x) => x.id !== id))
+        notify(`${getMed(it.medId)?.name || it.medId} removed from your list`, 'sky')
+      } catch (err) {
+        notify(err.message || 'Could not remove medicine', 'amber')
+      }
+      return
+    }
+
     setSchedule((s) => s.filter((x) => x.id !== id))
     notify(`${getMed(it.medId).name} removed from your list`, 'sky')
   }
-  const reset = () => { setSchedule(INITIAL_SCHEDULE); setAllergies(['penicillin']); setCandidate(null); setQuery(''); setStock(DEFAULT_STOCK); setReminded({}); notify('Demo reset', 'sky') }
+
+  const reset = () => {
+    if (isAuthenticated) {
+      loadAuthenticatedDashboard()
+      notify('Synced latest data from your account', 'sky')
+      return
+    }
+    setSchedule(INITIAL_SCHEDULE)
+    setAllergies(['penicillin'])
+    setConditions(['hypertension', 'diabetes', 'high-cholesterol'])
+    setCandidate(null)
+    setQuery('')
+    setStock(DEFAULT_STOCK)
+    setReminded({})
+    notify('Demo reset', 'sky')
+  }
 
   // Safety checker
   const matches = CATALOG.filter((m) => !query || (m.name + m.brand + m.ingredient).toLowerCase().includes(query.toLowerCase()))
   const quick = ['ibuprofen', 'crocin', 'warfarin', 'amoxicillin', 'omeprazole', 'spironolactone']
   const quickList = query ? matches.slice(0, 6) : quick.map(getMed)
-  
+
   const result = useMemo(() => {
     if (!candidate) return null
 
@@ -103,44 +286,199 @@ export default function Dashboard() {
     )
 
     return after.filter((a) => !before.has(a.key))
-  }, [candidate, schedule, allergies, conditions]) // eslint-disable-line
+  }, [candidate, medIds, allergies, conditions])
 
   const alreadyOn = candidate && medIds.includes(candidate)
 
-  const addCandidate = () => {
+  const addCandidate = async () => {
     const m = getMed(candidate)
+    if (!m) return
+
+    if (isAuthenticated) {
+      try {
+        const res = await addMedicationApi({
+          medId: m.id,
+          dose: m.strengths[0],
+          time: '20:00',
+          days: ALL_DAYS,
+          foodNote: 'Added from safety check',
+          stockDaysLeft: 30,
+        })
+        const created = res.medication
+        setSchedule((s) => [
+          ...s,
+          {
+            id: created.id,
+            medId: created.medId,
+            dose: created.dose,
+            time: created.time,
+            note: created.foodNote || 'Added from safety check',
+            taken: false,
+          },
+        ])
+        setStock((s) => ({ ...s, [created.id]: created.stockDaysLeft ?? 30 }))
+        notify(`${m.name} added to your schedule`)
+        setCandidate(null)
+        setQuery('')
+      } catch (err) {
+        notify(err.message || 'Could not add medicine', 'amber')
+      }
+      return
+    }
+
     setSchedule((s) => [...s, { id: 's' + Date.now(), medId: m.id, dose: m.strengths[0], time: '20:00', note: 'Added from safety check', taken: false }])
     setStock((s) => ({ ...s, [m.id]: 30 }))
     notify(`${m.name} added to your schedule`)
-    setCandidate(null); setQuery('')
+    setCandidate(null)
+    setQuery('')
   }
-  const missed = () => {
+
+  const toggleAllergy = async (allergyOption) => {
+    const on = allergies.includes(allergyOption.id)
+
+    if (isAuthenticated && patientProfile?._id) {
+      try {
+        let res
+        if (on) {
+          const existing = (patientProfile.allergies || []).find(
+            (a) => a.substanceId === allergyOption.id
+          )
+          if (!existing) return
+          res = await removeAllergyApi(patientProfile._id, existing._id)
+        } else {
+          res = await addAllergyApi(patientProfile._id, {
+            substanceId: allergyOption.id,
+            substanceName: allergyOption.label,
+          })
+        }
+        if (res?.profile) {
+          setPatientProfile(res.profile)
+          setAllergies(
+            (res.profile.allergies || [])
+              .filter((a) => a.verificationStatus !== 'refuted')
+              .map((a) => a.substanceId)
+          )
+        }
+      } catch (err) {
+        notify(err.message || 'Could not update allergy', 'amber')
+      }
+      return
+    }
+
+    setAllergies((x) => (on ? x.filter((i) => i !== allergyOption.id) : [...x, allergyOption.id]))
+  }
+
+  const toggleCondition = async (conditionOption) => {
+    const on = conditions.includes(conditionOption.id)
+
+    if (isAuthenticated && patientProfile?._id) {
+      try {
+        let res
+        if (on) {
+          const existing = (patientProfile.medicalConditions || []).find(
+            (c) => (c.conditionId || String(c.name || '').toLowerCase()) === conditionOption.id
+          )
+          if (!existing) return
+          res = await removeConditionApi(patientProfile._id, existing._id)
+        } else {
+          res = await addConditionApi(patientProfile._id, {
+            conditionId: conditionOption.id,
+            name: conditionOption.label,
+          })
+        }
+        if (res?.profile) {
+          setPatientProfile(res.profile)
+          setConditions(
+            (res.profile.medicalConditions || [])
+              .filter((c) => c.status !== 'resolved')
+              .map((c) => c.conditionId || String(c.name || '').toLowerCase())
+          )
+        }
+      } catch (err) {
+        notify(err.message || 'Could not update condition', 'amber')
+      }
+      return
+    }
+
+    setConditions((x) => (on ? x.filter((i) => i !== conditionOption.id) : [...x, conditionOption.id]))
+  }
+
+  const missed = async () => {
     if (!nextDose) { notify('No pending doses to simulate', 'sky'); return }
     const m = getMed(nextDose.medId)
-    setFeed((f) => [{ id: Date.now(), tone: 'amber', t: 'Just now', msg: `${m.name} not confirmed after ${grace} min. Aarav got a calm check-in.` }, ...f].slice(0, 5))
+    const medName = m?.name || nextDose.medId
+
+    if (isAuthenticated) {
+      try {
+        const res = await simulateMissedCheckInApi({
+          medicineName: medName,
+          graceMinutes: grace,
+        })
+        setFeed(res?.feed || [])
+        notify(`Check-in sent to ${caregiver?.name || 'your caregiver'} (amber, not alarm red)`, 'amber')
+      } catch (err) {
+        notify(err.message || 'Could not record check-in', 'amber')
+      }
+      return
+    }
+
+    setFeed((f) => [{ id: Date.now(), tone: 'amber', t: 'Just now', msg: `${medName} not confirmed after ${grace} min. Aarav got a calm check-in.` }, ...f].slice(0, 5))
     notify('Check-in sent to Aarav (amber, not alarm red)', 'amber')
   }
+
+  const handleRefillRemind = async (s, m) => {
+    if (isAuthenticated) {
+      try {
+        await updateMedicationApi(s.id, { refillReminded: true })
+        setReminded((r) => ({ ...r, [s.id]: true }))
+        notify(`Refill reminder set for ${m.name}`)
+      } catch (err) {
+        notify(err.message || 'Could not set refill reminder', 'amber')
+      }
+      return
+    }
+    setReminded((r) => ({ ...r, [s.medId]: true }))
+    notify(`Refill reminder set for ${m.name}`)
+  }
+
   const tl = (ts) => ts.tone
   useEffect(() => { if (candidate && !CATALOG.find((m) => m.id === candidate)) setCandidate(null) }, [candidate])
   useEffect(() => {
     runSafetyTests()
   }, [])
 
-  const lowest = schedule.map((s) => ({ medId: s.medId, left: stock[s.medId] ?? 30 })).sort((a, b) => a.left - b.left)[0]
+  const lowest = schedule
+    .map((s) => ({
+      medId: s.medId,
+      left: stock[isAuthenticated ? s.id : s.medId] ?? 30,
+    }))
+    .sort((a, b) => a.left - b.left)[0]
   const critCount = alerts.filter((a) => a.severity === 'critical' || a.severity === 'major').length
+
+  if (loading) {
+    return (
+      <section className="dash-sec" id="dashboard">
+        <div className="wrap">
+          <p>Loading your medication dashboard...</p>
+        </div>
+      </section>
+    )
+  }
 
   return (
     <section className="dash-sec" id="dashboard">
       <div className="wrap">
         <div className="dash-head">
           <div>
-            <span className="eyebrow">Live dashboard</span>
+            <span className="eyebrow">{isAuthenticated ? `Welcome, ${user.name}` : 'Live dashboard'}</span>
             <h2>Your medication day, <em>under control</em></h2>
           </div>
           <div className="dash-meta">
             <span className="date-chip"><Clock size={14} /> {today.toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
-            <span className="demo-chip">Demo data</span>
-            <button className="btn ghost sm" onClick={reset}><RotateCcw size={14} /> Reset</button>
+            <span className="demo-chip">{isAuthenticated ? 'Synced account' : 'Demo data'}</span>
+            <button className="btn ghost sm" onClick={reset}>
+              {isAuthenticated ? <><RefreshCw size={14} /> Sync</> : <><RotateCcw size={14} /> Reset</>}
+            </button>
           </div>
         </div>
 
@@ -150,7 +488,7 @@ export default function Dashboard() {
             <div className="pbar" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100"><i style={{ width: pct + '%' }} /></div>
             <ul className="doses">
               {[...schedule].sort((a, b) => a.time.localeCompare(b.time)).map((s) => {
-                const m = getMed(s.medId)
+                const m = getMed(s.medId) || { name: s.medId }
                 const isNext = nextDose && nextDose.id === s.id
                 return (
                   <li key={s.id} className={`dose ${s.taken ? 'taken' : ''} ${isNext ? 'next' : ''}`}>
@@ -172,7 +510,16 @@ export default function Dashboard() {
           <Card className="c-adh" title="Adherence" icon={Flame} right={<span className="count">7-day avg {avg}%</span>}>
             <div className="adh-top">
               <div className="bigring" style={{ '--p': pct }}><span><b>{pct}</b>%</span></div>
-              <div className="adh-txt"><b>{pct === 100 ? 'All done for today' : `${schedule.length - taken} dose${schedule.length - taken === 1 ? '' : 's'} left today`}</b><small>4-day full streak before today</small></div>
+              <div className="adh-txt">
+                <b>
+                  {!schedule.length
+                    ? 'No medicines scheduled today'
+                    : pct === 100
+                      ? 'All done for today'
+                      : `${schedule.length - taken} dose${schedule.length - taken === 1 ? '' : 's'} left today`}
+                </b>
+                <small>{isAuthenticated ? 'Calculated from your dose logs' : '4-day full streak before today'}</small>
+              </div>
             </div>
             <div className="bars" onMouseLeave={() => setHover(null)}>
               {week.map((v, i) => (
@@ -251,7 +598,7 @@ export default function Dashboard() {
                       <p className="nx">
                         <strong>Evidence:</strong> {a.source}
                       </p>
-                      )}
+                    )}
                   </div>
                 </article>
               ))}
@@ -266,8 +613,21 @@ export default function Dashboard() {
           {/* Care circle */}
           <Card className="c-care" title="Care Circle" icon={Users}>
             <div className="members">
-              <div className="member"><span className="av a">A</span><span><b>Aarav</b><small>Son · missed-dose alerts</small></span></div>
-              <div className="member"><span className="av b"><Stethoscope size={16} /></span><span><b>Dr. Iyer</b><small>Weekly adherence report</small></span></div>
+              {isAuthenticated ? (
+                caregiver ? (
+                  <div className="member">
+                    <span className="av a">{caregiver.name.charAt(0).toUpperCase()}</span>
+                    <span><b>{caregiver.name}</b><small>{caregiver.relation} · {caregiver.enabled ? 'missed-dose alerts' : 'paused'}</small></span>
+                  </div>
+                ) : (
+                  <p className="empty">No caregiver added yet. Configure one in Caregivers.</p>
+                )
+              ) : (
+                <>
+                  <div className="member"><span className="av a">A</span><span><b>Aarav</b><small>Son · missed-dose alerts</small></span></div>
+                  <div className="member"><span className="av b"><Stethoscope size={16} /></span><span><b>Dr. Iyer</b><small>Weekly adherence report</small></span></div>
+                </>
+              )}
             </div>
             <div className="seg" role="group" aria-label="Notify after">
               <span>Notify after</span>
@@ -283,23 +643,27 @@ export default function Dashboard() {
           <Card className="c-refill" title="Refill tracker" icon={PackageOpen}>
             <ul className="refills">
               {schedule.map((s) => {
-                const m = getMed(s.medId); const left = stock[s.medId] ?? 30; const low = left <= 7
+                const m = getMed(s.medId) || { name: s.medId }
+                const key = isAuthenticated ? s.id : s.medId
+                const left = stock[key] ?? 30
+                const low = left <= 7
                 return (
                   <li key={s.id}>
                     <div className="rf-t"><b>{m.name}</b><small className={low ? 'low' : ''}>{left} days left</small></div>
                     <div className="rf-bar"><i className={low ? 'low' : ''} style={{ width: Math.min(100, (left / 30) * 100) + '%' }} /></div>
                     {low && (
-                      <button className="link-btn" disabled={reminded[s.medId]} onClick={() => { setReminded((r) => ({ ...r, [s.medId]: true })); notify(`Refill reminder set for ${m.name}`) }}>
-                        {reminded[s.medId] ? 'Reminder set' : 'Remind me to refill'}
+                      <button className="link-btn" disabled={reminded[key]} onClick={() => handleRefillRemind(s, m)}>
+                        {reminded[key] ? 'Reminder set' : 'Remind me to refill'}
                       </button>
                     )}
                   </li>
                 )
               })}
+              {!schedule.length && <li className="empty">No active medicines to track refills for.</li>}
             </ul>
             {lowest && (
               <div className={`next-refill ${lowest.left <= 7 ? '' : 'ok'}`}>
-                <PackageOpen size={16} /> <span>Next refill: <b>{getMed(lowest.medId).name}</b> in {lowest.left} days</span>
+                <PackageOpen size={16} /> <span>Next refill: <b>{getMed(lowest.medId)?.name || lowest.medId}</b> in {lowest.left} days</span>
               </div>
             )}
           </Card>
@@ -311,13 +675,13 @@ export default function Dashboard() {
               {ALLERGY_OPTIONS.map((a) => {
                 const on = allergies.includes(a.id)
                 return (
-                  <button key={a.id} className={`tg ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setAllergies((x) => (on ? x.filter((i) => i !== a.id) : [...x, a.id]))}>
+                  <button key={a.id} className={`tg ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => toggleAllergy(a)}>
                     <span className="sw"><i /></span><span><b>{a.label}</b><small>{on ? 'Recorded' : 'Not recorded'}</small></span>
                   </button>
                 )
               })}
             </div>
-            
+
             <div className="sub-h">Medical conditions</div>
 
             <div className="toggles">
@@ -329,11 +693,7 @@ export default function Dashboard() {
                     key={c.id}
                     className={`tg ${on ? 'on' : ''}`}
                     aria-pressed={on}
-                    onClick={() =>
-                      setConditions((x) =>
-                        on ? x.filter((i) => i !== c.id) : [...x, c.id]
-                      )
-                    }
+                    onClick={() => toggleCondition(c)}
                   >
                     <span className="sw"><i /></span>
                     <span>

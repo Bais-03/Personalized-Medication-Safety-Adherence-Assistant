@@ -1,5 +1,4 @@
-
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import {
   BrowserRouter,
   Routes,
@@ -9,6 +8,8 @@ import {
 } from 'react-router-dom'
 
 import { useTheme } from './hooks.js'
+import { logout as logoutRequest, refreshSession } from './utils/authClient.js'
+import { AuthContext, useAuth } from './context/AuthContext.jsx'
 
 import Navbar from './components/Navbar.jsx'
 import AppNavbar from './components/AppNavbar.jsx'
@@ -38,10 +39,13 @@ import PrototypeInfo from './components/PrototypeInfo.jsx'
 
 
 // Logged-in application layout
-function DashboardLayout({ theme, toggleTheme }) {
+function DashboardLayout({ theme, toggleTheme, onUserLogout }) {
   const navigate = useNavigate()
+  const { user, authLoading } = useAuth()
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await logoutRequest()
+    onUserLogout?.()
     navigate('/')
   }
 
@@ -54,7 +58,13 @@ function DashboardLayout({ theme, toggleTheme }) {
       />
 
       <main className="dashboard-page">
-        <Outlet />
+        {authLoading ? (
+          <section className="person-a-section">
+            <p>Loading your account...</p>
+          </section>
+        ) : (
+          <Outlet key={user?.id || 'demo'} />
+        )}
       </main>
     </>
   )
@@ -65,8 +75,27 @@ function DashboardLayout({ theme, toggleTheme }) {
 function AppLayout() {
   const [theme, toggleTheme] = useTheme()
   const [auth, setAuth] = useState(null)
+  const [currentUser, setCurrentUser] = useState(null)
+  const [authLoading, setAuthLoading] = useState(true)
 
   const navigate = useNavigate()
+
+  useEffect(() => {
+    let active = true
+    refreshSession()
+      .then((data) => {
+        if (active && data?.user) {
+          setCurrentUser(data.user)
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setAuthLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const close = useCallback(() => {
     setAuth(null)
@@ -77,7 +106,7 @@ function AppLayout() {
   }, [navigate])
 
   return (
-    <>
+    <AuthContext.Provider value={{ user: currentUser, authLoading }}>
       <Routes>
 
         {/* Public landing page */}
@@ -118,6 +147,7 @@ function AppLayout() {
             <DashboardLayout
               theme={theme}
               toggleTheme={toggleTheme}
+              onUserLogout={() => setCurrentUser(null)}
             />
           }
         >
@@ -175,13 +205,14 @@ function AppLayout() {
           mode={auth}
           setMode={setAuth}
           onClose={close}
-          onSuccess={() => {
+          onSuccess={(data) => {
+            if (data?.user) setCurrentUser(data.user)
             setAuth(null)
             navigate('/dashboard')
           }}
         />
       )}
-    </>
+    </AuthContext.Provider>
   )
 }
 
